@@ -1,5 +1,6 @@
 <title>Parcours commerciaux WLFG & Profil</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.2/anime.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500..900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -57,6 +58,24 @@ h1 { font-family: var(--font-display); font-stretch: 82%; font-weight: 900; font
 .tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn { appearance: none; font: 500 13px var(--font-body); color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
 .btn:hover { border-color: var(--ink); }
+.btn, .line-tab { transition: transform .18s cubic-bezier(.34,1.56,.64,1), border-color .2s, box-shadow .25s; }
+.btn:active, .line-tab:active { transform: scale(.96); }
+.btn.play { background: var(--c, var(--ink)); color: var(--on-line); border-color: transparent; font-weight: 600; }
+.tour { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 10px 12px; }
+.tour .cap { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; }
+.tour .num { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tour .what { font-family: var(--font-display); font-stretch: 90%; font-weight: 800; font-size: 17px; line-height: 1.15; }
+.tour .meta { font-size: 12.5px; color: var(--muted); }
+.tour .prog { flex-basis: 100%; height: 4px; border-radius: 2px; background: var(--chip); overflow: hidden; }
+.tour .prog i { display: block; height: 100%; width: 0; background: var(--c); transition: width .35s ease; }
+.has-anime .st, .has-anime .rail.draw { animation: none; }
+.rail { transition: opacity .25s ease, stroke-width .25s ease; }
+.focus .rail { opacity: .22; }
+.focus .rail.lit { opacity: 1; stroke-width: 8; }
+.focus .st { opacity: .38; transition: opacity .25s ease; }
+.focus .st.lit, .focus .st.hot { opacity: 1; }
+.st.hot .box { stroke-width: 4; }
+.ring { fill: none; stroke: var(--c); stroke-width: 3; pointer-events: none; transform-box: fill-box; transform-origin: center; opacity: 0; }
 .btn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .btn.armed { background: var(--todo-bg); color: var(--todo); border-color: var(--todo); }
 .status { font-family: var(--font-mono); font-size: 12px; color: var(--muted); min-height: 1.2em; }
@@ -70,7 +89,7 @@ h1 { font-family: var(--font-display); font-stretch: 82%; font-weight: 900; font
 .flow { fill: none; stroke: var(--panel); stroke-width: 2; stroke-dasharray: 2 14; stroke-linecap: round; animation: flow 1.1s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: -16; } }
 .token { fill: var(--panel); stroke: var(--c); stroke-width: 3; }
-.st { animation: pop .55s cubic-bezier(.2,.9,.3,1.25) both; transform-box: fill-box; transform-origin: center; }
+.st { transition: opacity .25s ease; animation: pop .55s cubic-bezier(.2,.9,.3,1.25) both; transform-box: fill-box; transform-origin: center; }
 @keyframes pop { from { opacity: .2; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
 .st .box { fill: var(--panel); stroke: var(--c); stroke-width: 2.5; }
 .st.key .box { fill: var(--c); stroke-width: 3; }
@@ -137,6 +156,13 @@ footer { font-family: var(--font-mono); font-size: 12px; color: var(--muted); bo
       <button class="btn" id="b-send" type="button">Envoyer à Claude</button>
       <button class="btn" id="b-reset" type="button">Réinitialiser</button>
     </div>
+  </div>
+  <div class="tour" id="tour">
+    <button class="btn play" id="t-play" type="button" aria-pressed="false">▶ Parcourir la ligne</button>
+    <button class="btn" id="t-prev" type="button" aria-label="Étape précédente">◀</button>
+    <button class="btn" id="t-next" type="button" aria-label="Étape suivante">▶</button>
+    <div class="cap" aria-live="polite"><span class="num" id="t-num">Visite guidée</span><span class="what" id="t-what">Suivez le parcours station par station</span><span class="meta" id="t-meta">Lecture automatique, ou pas à pas avec les flèches.</span></div>
+    <div class="prog"><i id="t-bar"></i></div>
   </div>
   <div class="status" id="status" role="status" aria-live="polite"></div>
 
@@ -498,6 +524,8 @@ footer { font-family: var(--font-mono); font-size: 12px; color: var(--muted); bo
   uid = maxId(state);
   let current = ORDER.includes(location.hash.slice(1)) ? location.hash.slice(1) : "conseil";
   let editing = false, selected = null;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (window.anime && !reduced) document.documentElement.classList.add("has-anime");
 
   const $ = id => document.getElementById(id);
   const svg = $("svg"), map = $("map"), tb = $("tb");
@@ -519,7 +547,7 @@ footer { font-family: var(--font-mono); font-size: 12px; color: var(--muted); bo
       hd("b", null, null, m).style.flex = String(done); hd("s", null, null, m).style.flex = String(todo);
       m.setAttribute("aria-label", `${done} responsables définis sur ${all.length}`);
       const s = hd("span", "stats", null, b);
-      [[all.length, "étapes"], [keys, "clés"], [todo, "à définir"]].forEach(([v, t], i) => { const x = hd("span", i === 2 ? "w" : null, null, s); hd("strong", null, String(v), x); x.appendChild(document.createTextNode(" " + t)); });
+      [[all.length, "étapes"], [keys, "clés"], [todo, "à définir"]].forEach(([v, t], i) => { const x = hd("span", i === 2 ? "w" : null, null, s); const sg = hd("strong", null, String(v), x); if (window.anime && !reduced && !renderTabs.done) { const o = { v: 0 }; anime({ targets: o, v, round: 1, duration: 900, delay: 200, easing: "easeOutExpo", update: () => sg.textContent = String(o.v) }); } x.appendChild(document.createTextNode(" " + t)); });
     });
   }
 
@@ -560,7 +588,7 @@ footer { font-family: var(--font-mono); font-size: 12px; color: var(--muted); bo
 
   function render(animate) {
     const p = state[current];
-    map.parentElement.style.setProperty("--c", line(current));
+    document.documentElement.style.setProperty("--c", line(current));
     $("thesis").textContent = p.thesis; $("thesis").contentEditable = editing ? "true" : "false";
     const ul = $("issues"); ul.replaceChildren();
     p.issues.forEach(([a, b]) => { const li = hd("li", null, null, ul); hd("strong", null, a, li); li.appendChild(document.createTextNode(" : " + b)); });
@@ -570,22 +598,97 @@ footer { font-family: var(--font-mono); font-size: 12px; color: var(--muted); bo
     const gRail = el("g", {}, svg), gFlow = el("g", {}, svg), gTok = el("g", {}, svg), gSt = el("g", {}, svg);
     const ds = edges(p).map(([a, b]) => {
       const A = L.pos[a], B = L.pos[b]; if (!A || !B) return null;
+      return { a, b, d: (() => {
       const y1 = A.y + A.h - 1, y2 = B.y + 1, mid = (y1 + y2) / 2;
       if (Math.abs(A.cx - B.cx) < 1) return `M${A.cx} ${y1}V${y2}`;
       const r = Math.min(12, Math.abs(B.cx - A.cx) / 2, (y2 - y1) / 4), d = B.cx > A.cx ? 1 : -1;
       return `M${A.cx} ${y1}V${mid - r}Q${A.cx} ${mid} ${A.cx + d * r} ${mid}H${B.cx - d * r}Q${B.cx} ${mid} ${B.cx} ${mid + r}V${y2}`;
+      })() };
     }).filter(Boolean);
-    ds.forEach((d, i) => {
-      const r = el("path", { d, class: "rail" + (animate ? " draw" : "") }, gRail);
-      if (animate) { const len = r.getTotalLength(); r.style.strokeDasharray = len; r.style.setProperty("--len", len); r.style.animationDelay = (i * 45) + "ms";
+    const useAnime = animate && window.anime && !reduced;
+    ds.forEach(({ a, b, d }, i) => {
+      const r = el("path", { d, class: "rail" + (animate && !useAnime ? " draw" : ""), "data-a": a, "data-b": b }, gRail);
+      if (animate && !useAnime) { const len = r.getTotalLength(); r.style.strokeDasharray = len; r.style.setProperty("--len", len); r.style.animationDelay = (i * 45) + "ms";
         r.addEventListener("animationend", () => r.style.strokeDasharray = "", { once: true }); }
       el("path", { d, class: "flow" }, gFlow);
       if (i % 2 === 0) { const c = el("circle", { r: 5, class: "token" }, gTok); const m = el("animateMotion", { dur: "2.4s", repeatCount: "indefinite", begin: (i * .35).toFixed(2) + "s", path: d }, c); }
     });
     let i = 0;
-    p.rows.forEach(row => row.forEach(n => station(n, L, gSt, i++, animate)));
+    p.rows.forEach(row => row.forEach(n => station(n, L, gSt, i++, animate && !useAnime)));
+    if (useAnime) choreograph();
     placeToolbar();
+    if (tour.i > -1) showStep(tour.i, false);
   }
+
+  // Chorégraphie Anime.js : les rails se tracent, puis les stations arrivent en cascade avec un léger rebond.
+  function choreograph() {
+    anime.remove(svg.querySelectorAll(".rail, .st"));
+    const tl = anime.timeline({ easing: "easeOutExpo" });
+    tl.add({ targets: svg.querySelectorAll(".rail"), strokeDashoffset: [anime.setDashoffset, 0], duration: 900, delay: anime.stagger(55), easing: "easeInOutCubic",
+             complete: () => svg.querySelectorAll(".rail").forEach(r => { r.style.strokeDasharray = ""; r.style.strokeDashoffset = ""; }) })
+      .add({ targets: svg.querySelectorAll(".st"), opacity: [0.15, 1], translateY: [14, 0], scale: [0.94, 1], duration: 700, delay: anime.stagger(50), easing: "spring(1, 90, 12, 0)",
+             complete: () => svg.querySelectorAll(".st").forEach(g => { g.style.opacity = ""; g.style.transform = ""; }) }, 120);
+  }
+
+  // Survol : la station et ses rails restent nets, le reste s'estompe.
+  function lightUp(id) {
+    const g = svg.querySelector(`.st[data-id="${id}"]`); if (!g) return;
+    svg.classList.add("focus");
+    svg.querySelectorAll(".lit").forEach(x => x.classList.remove("lit"));
+    g.classList.add("lit");
+    svg.querySelectorAll(`.rail[data-a="${id}"], .rail[data-b="${id}"]`).forEach(r => {
+      r.classList.add("lit");
+      [r.dataset.a, r.dataset.b].forEach(o => svg.querySelector(`.st[data-id="${o}"]`)?.classList.add("lit"));
+    });
+  }
+  function lightOff() { if (tour.i > -1) return; svg.classList.remove("focus"); svg.querySelectorAll(".lit").forEach(x => x.classList.remove("lit")); }
+  svg.addEventListener("pointerover", e => { if (editing || tour.i > -1) return; const g = e.target.closest(".st"); if (g) lightUp(g.dataset.id); });
+  svg.addEventListener("pointerleave", lightOff);
+  svg.addEventListener("pointerout", e => { if (!e.relatedTarget || !svg.contains(e.relatedTarget) || !e.relatedTarget.closest(".st")) lightOff(); });
+
+  // Visite guidée
+  const tour = { i: -1, timer: null };
+  const order = () => state[current].rows.flat();
+  function showStep(i, scroll = true) {
+    const list = order(); if (!list.length) return;
+    tour.i = Math.max(0, Math.min(i, list.length - 1));
+    const n = list.at(tour.i), seen = new Set(list.slice(0, tour.i + 1).map(x => x.id));
+    svg.classList.add("focus");
+    svg.querySelectorAll(".lit, .hot").forEach(x => x.classList.remove("lit", "hot"));
+    svg.querySelectorAll(".st").forEach(g => { if (seen.has(g.dataset.id)) g.classList.add("lit"); });
+    svg.querySelectorAll(".rail").forEach(r => { if (seen.has(r.dataset.a) && seen.has(r.dataset.b)) r.classList.add("lit"); });
+    const g = svg.querySelector(`.st[data-id="${n.id}"]`);
+    if (g) {
+      g.classList.add("hot");
+      svg.querySelectorAll(".ring").forEach(x => x.remove());
+      const b = g.querySelector(".box"), ring = el("rect", { class: "ring", x: b.getAttribute("x"), y: b.getAttribute("y"), width: b.getAttribute("width"), height: b.getAttribute("height"), rx: 16 }, g);
+      if (window.anime && !reduced) anime({ targets: ring, scale: [1, 1.08], opacity: [0.9, 0], duration: 1100, easing: "easeOutExpo", loop: true });
+      else ring.style.opacity = 1;
+      if (scroll) { const r = g.getBoundingClientRect(); if (r.top < 80 || r.bottom > innerHeight - 40) g.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" }); }
+    }
+    $("t-num").textContent = `Étape ${tour.i + 1} sur ${list.length}` + (n.key ? " · étape clé" : "") + (n.decision ? " · décision" : "");
+    $("t-what").textContent = n.label;
+    $("t-meta").textContent = "Responsable : " + n.owner + (n.hs !== undefined ? (n.note ? " · Note : " : " · HubSpot : ") + n.hs : "") + (n.exit ? " · sortie : " + n.exit : "");
+    $("t-bar").style.width = ((tour.i + 1) / list.length * 100) + "%";
+  }
+  function stopTour(reset) {
+    clearInterval(tour.timer); tour.timer = null;
+    $("t-play").textContent = "▶ Parcourir la ligne"; $("t-play").setAttribute("aria-pressed", "false");
+    if (reset) {
+      tour.i = -1; svg.querySelectorAll(".ring").forEach(x => x.remove()); lightOff();
+      $("t-num").textContent = "Visite guidée"; $("t-what").textContent = "Suivez le parcours station par station";
+      $("t-meta").textContent = "Lecture automatique, ou pas à pas avec les flèches."; $("t-bar").style.width = "0";
+    }
+  }
+  $("t-play").addEventListener("click", () => {
+    if (tour.timer) { stopTour(false); return; }
+    if (tour.i >= order().length - 1) tour.i = -1;
+    showStep(tour.i + 1);
+    $("t-play").textContent = "❚❚ Pause"; $("t-play").setAttribute("aria-pressed", "true");
+    tour.timer = setInterval(() => { if (tour.i >= order().length - 1) { stopTour(false); return; } showStep(tour.i + 1); }, 1800);
+  });
+  $("t-next").addEventListener("click", () => { stopTour(false); showStep(tour.i + 1); });
+  $("t-prev").addEventListener("click", () => { stopTour(false); showStep(Math.max(0, tour.i - 1)); });
 
   function fo(parent, x, y, w, hgt) { const f = el("foreignObject", { x, y, width: Math.max(10, w), height: Math.max(10, hgt) }, parent); return f; }
 
@@ -679,7 +782,7 @@ footer { font-family: var(--font-mono); font-size: 12px; color: var(--muted); bo
   $("thesis").addEventListener("focusout", e => { const v = e.target.textContent.trim(); if (v) { state[current].thesis = v; save(); } });
   $("thesis").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
 
-  function go(k) { if (k === current || !ORDER.includes(k)) return; current = k; selected = null; try { history.replaceState(null, "", "#" + k); } catch (e) {} renderTabs(); render(true); }
+  function go(k) { if (k === current || !ORDER.includes(k)) return; stopTour(true); current = k; selected = null; try { history.replaceState(null, "", "#" + k); } catch (e) {} renderTabs(); render(true); }
   $("tabs").addEventListener("click", e => { const b = e.target.closest(".line-tab"); if (b) go(b.dataset.k); });
   $("tabs").addEventListener("keydown", e => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -688,7 +791,7 @@ footer { font-family: var(--font-mono); font-size: 12px; color: var(--muted); bo
   window.addEventListener("hashchange", () => go(location.hash.slice(1)));
 
   $("b-edit").addEventListener("click", e => {
-    editing = !editing; selected = null; map.classList.toggle("editing", editing);
+    stopTour(true); editing = !editing; selected = null; map.classList.toggle("editing", editing);
     e.currentTarget.classList.toggle("on", editing); e.currentTarget.setAttribute("aria-pressed", String(editing));
     e.currentTarget.textContent = editing ? "Terminer l'édition" : "Mode édition"; render(false);
     if (editing) say("Cliquez sur une station pour la modifier.");
@@ -707,7 +810,7 @@ footer { font-family: var(--font-mono); font-size: 12px; color: var(--muted); bo
 
   let lastW = 0, rt;
   new ResizeObserver(() => { const w = map.clientWidth; if (Math.abs(w - lastW) < 2) return; lastW = w; clearTimeout(rt); rt = setTimeout(() => render(false), 80); }).observe(map);
-  renderTabs(); lastW = map.clientWidth;
+  renderTabs(); renderTabs.done = true; lastW = map.clientWidth;
   let started = false; const start = () => { if (started) return; started = true; render(true); };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(start);
   setTimeout(start, 600);
