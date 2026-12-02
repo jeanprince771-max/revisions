@@ -46,7 +46,7 @@ h2{font-size:17px}
 @keyframes r{to{transform:rotate(360deg)}}
 .stamp{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 
-.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
 .kpi b{display:block;font-family:var(--f-display);font-size:26px;font-variant-numeric:tabular-nums;line-height:1.1}
 .kpi span{font-size:12px;color:var(--muted)}
@@ -93,6 +93,18 @@ ul.list{list-style:none;margin:0;padding:0}
 .bar .t i{display:block;height:100%;background:var(--accent)}
 .bar .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 @media (max-width:560px){.bar{grid-template-columns:minmax(0,1fr) 60px 36px}}
+.chip.l-int{background:var(--ok-soft);color:var(--ok)}
+.chip.l-info{background:var(--li-soft);color:var(--li)}
+.chip.l-later{background:var(--warn-soft);color:var(--warn)}
+.chip.l-no{background:var(--mail-soft);color:var(--mail)}
+.chip.l-auto{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.chip.l-pending{background:var(--panel2);color:var(--muted)}
+.sum{grid-column:1/-1;font-size:12.5px;color:var(--ink)}
+.draft{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel2);display:flex;flex-direction:column;gap:8px}
+.draft h3{margin:0;font-size:13px;font-family:var(--f-display)}
+.draft textarea{width:100%;min-height:160px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-size:13px;background:var(--panel);color:var(--ink)}
+.draft .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.draft .hint{font-size:12px;color:var(--muted)}
 footer{font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.busy .spin{animation:none}}
 </style>
@@ -118,6 +130,7 @@ footer{font-size:12px;color:var(--muted)}
   <div class="kpis" aria-label="Résumé">
     <div class="kpi"><b id="k-rep">–</b><span>leads ont répondu</span></div>
     <div class="kpi todo"><b id="k-todo">–</b><span>à traiter (c'est à vous)</span></div>
+    <div class="kpi"><b id="k-int">–</b><span>intéressés (selon Claude)</span></div>
     <div class="kpi"><b id="k-li">–</b><span>réponses LinkedIn</span></div>
     <div class="kpi"><b id="k-gm">–</b><span>emails Gmail reçus</span></div>
     <div class="kpi"><b id="k-hs">–</b><span>contacts HubSpot ont répondu</span></div>
@@ -129,6 +142,7 @@ footer{font-size:12px;color:var(--muted)}
       <div class="tabs" role="group" aria-label="Filtre">
         <button type="button" class="tab" data-f="all" aria-pressed="true">Toutes</button>
         <button type="button" class="tab" data-f="todo" aria-pressed="false">À traiter</button>
+        <button type="button" class="tab" data-f="int" aria-pressed="false">Intéressés</button>
         <button type="button" class="tab" data-f="linkedin" aria-pressed="false">LinkedIn</button>
         <button type="button" class="tab" data-f="email" aria-pressed="false">Email</button>
       </div>
@@ -167,7 +181,7 @@ footer{font-size:12px;color:var(--muted)}
 var FOLDER='cfo_4CfyePXDDGrx3Qcbs';
 var LEM='lemlist', GM='Gmail', HS='HubSpot';
 var OWNERS={'773219277':'Garry','78015851':'Mike'};
-var mcp=null, days=7, filter='all', convs=[], busy=false;
+var mcp=null, sample=null, days=7, filter='all', convs=[], busy=false;
 try{ var sv=localStorage.getItem('reponses-geordy:periode'); if(sv!==null && /^(0|3|7|30)$/.test(sv)) days=+sv; }catch(e){}
 
 function $(id){return document.getElementById(id);}
@@ -234,7 +248,7 @@ function renderLem(){
   var todo=convs.filter(function(c){return c.isYourTurn;}).length;
   var li=convs.filter(function(c){return c.lastRepliedChannel==='linkedin';}).length;
   $('k-rep').textContent=convs.length; $('k-todo').textContent=todo; $('k-li').textContent=li;
-  var shown=convs.filter(function(c){ return filter==='all' || (filter==='todo'&&c.isYourTurn) || c.lastRepliedChannel===filter; });
+  var shown=convs.filter(function(c){ var lb=labelOf(c); return filter==='all' || (filter==='todo'&&c.isYourTurn) || (filter==='int'&&lb&&lb.label==='interesse') || c.lastRepliedChannel===filter; });
   $('lem-empty').hidden=shown.length>0;
   $('lem-empty').textContent= convs.length? 'Aucune conversation pour ce filtre.' : 'Aucune réponse sur cette période.';
   shown.forEach(function(c){
@@ -245,6 +259,9 @@ function renderLem(){
     b.appendChild(who); b.appendChild(el('div','when',fmt(c.lastRepliedAt)));
     var pv=(c.lastRepliedSubject? c.lastRepliedSubject+' · ':'')+(c.lastRepliedMessagePreview||'').replace(/\s+/g,' ');
     b.appendChild(el('div','prev',pv));
+    var lb=labelOf(c);
+    if(lb){ var L=LABELS[lb.label]||LABELS.neutre; who.appendChild(chip(L.cls,L.txt)); if(lb.resume) b.appendChild(el('div','sum',lb.resume)); }
+    else if(classifying) who.appendChild(chip('l-pending','Analyse…'));
     var th=el('div','thread'); th.hidden=true;
     b.addEventListener('click',function(){
       var open=b.getAttribute('aria-expanded')==='true'; b.setAttribute('aria-expanded',open?'false':'true'); th.hidden=open;
@@ -276,7 +293,87 @@ function loadThread(c,th){
       m.appendChild(document.createTextNode((a.message||'').replace(/\n{3,}/g,'\n\n').trim()));
       th.appendChild(m);
     });
+    c._acts=(p&&p.activities)||[];
+    if(sample && acts.length) th.appendChild(draftBox(c));
   }).catch(function(err){ th.textContent=''; th.appendChild(el('div','muted',errText(err,'Lemlist'))); });
+}
+
+/* ---------- Étiquettes par Claude ---------- */
+var LABELS={
+  interesse:{txt:'Intéressé',cls:'l-int'}, infos:{txt:'Demande d\'infos',cls:'l-info'},
+  plus_tard:{txt:'Pas maintenant',cls:'l-later'}, refus:{txt:'Refus',cls:'l-no'},
+  auto:{txt:'Réponse auto / absence',cls:'l-auto'}, neutre:{txt:'Neutre / politesse',cls:'l-auto'}
+};
+var LKEY='reponses-geordy:etiquettes:v1', labelCache={};
+try{ labelCache=JSON.parse(localStorage.getItem(LKEY)||'{}')||{}; }catch(e){ labelCache={}; }
+function lkey(c){ return c.contactId+'|'+c.lastRepliedAt; }
+function labelOf(c){ return labelCache[lkey(c)]||null; }
+function saveLabels(){ try{ var ks=Object.keys(labelCache); if(ks.length>400){ ks.slice(0,ks.length-400).forEach(function(k){delete labelCache[k];}); } localStorage.setItem(LKEY,JSON.stringify(labelCache)); }catch(e){} }
+var classifying=false;
+function isInbound(a){ return /Replied|Received|Answered/i.test(a.type||''); }
+function clip(s,n){ s=String(s||'').replace(/\s+/g,' ').trim(); return s.length>n? s.slice(0,n)+'…' : s; }
+function classify(){
+  if(!sample || classifying) return Promise.resolve();
+  var todo=convs.filter(function(c){ return !labelOf(c); }).slice(0,25);
+  if(!todo.length) return Promise.resolve();
+  classifying=true; renderLem();
+  var q=todo.slice(), items=[];
+  function worker(){ var c=q.shift(); if(!c) return Promise.resolve();
+    return call(LEM,'get_inbox_conversation',{contactId:c.contactId,limit:6,markAsRead:false},false).then(function(p){
+      var acts=(p&&p.activities)||[]; c._acts=acts;
+      var lastIn=acts.find(isInbound), lastOut=acts.find(function(a){return !isInbound(a);});
+      items.push({id:lkey(c),nom:c.contactName||'',canal:c.lastRepliedChannel||'',
+        reponse_du_lead:clip(lastIn?lastIn.message:c.lastRepliedMessagePreview,900),
+        notre_dernier_message:clip(lastOut?lastOut.message:c.lastSentMessagePreview,500)});
+    }).catch(function(){ items.push({id:lkey(c),nom:c.contactName||'',canal:c.lastRepliedChannel||'',reponse_du_lead:clip(c.lastRepliedMessagePreview,900),notre_dernier_message:clip(c.lastSentMessagePreview,500)}); })
+      .then(worker); }
+  return Promise.all([worker(),worker(),worker(),worker()]).then(function(){
+    items.sort(function(a,b){ return a.id<b.id?-1:1; });
+    var prompt='Tu tries les réponses de prospects à une campagne de prospection B2B (WLFG Consulting, conseil pour entreprises créatives ; expéditeurs : Geordy et Garry).\n'+
+      'Pour chaque élément, choisis UNE étiquette parmi : "interesse" (veut échanger, un appel, plus d\'infos concrètes ou un rendez-vous), "infos" (pose une question ou demande des précisions sans engagement), "plus_tard" (pas le moment, recontacter plus tard), "refus" (pas intéressé, désinscription, mauvaise personne sans renvoi), "auto" (réponse automatique, absence, accusé de réception), "neutre" (simple politesse, remerciement, connexion acceptée sans demande).\n'+
+      'Ajoute "resume" : une phrase en français de 15 mots maximum qui dit ce que la personne a écrit et ce qu\'elle attend.\n'+
+      'Réponds UNIQUEMENT par un tableau JSON : [{"id":"...","label":"interesse","resume":"..."}], un objet par élément, mêmes id.\n\nÉléments :\n'+JSON.stringify(items);
+    return sample.json(prompt,{modelTier:'quick',cache:{gcTime:86400000}}).then(function(arr){
+      (Array.isArray(arr)?arr:[]).forEach(function(r){ if(r && typeof r.id==='string' && LABELS[r.label]) labelCache[r.id]={label:r.label,resume:String(r.resume||'').slice(0,160)}; });
+      saveLabels();
+    }).catch(function(e){
+      var msg={not_granted:'Étiquettes désactivées : vous n\'avez pas autorisé Claude pour cette page.',rate_limited:'Étiquettes : limite d\'utilisation atteinte, réessayez plus tard.',sampling_disabled:'Étiquettes indisponibles pour ce compte.'}[e&&e.code]||'Étiquettes : l\'analyse a échoué, cliquez sur « Actualiser » pour réessayer.';
+      note('lem-note',msg); if(e && (e.code==='not_granted'||e.code==='sampling_disabled')) sample=null;
+    });
+  }).then(function(){ classifying=false; renderLem(); updateIntKpi(); });
+}
+function updateIntKpi(){ var n=convs.filter(function(c){var l=labelOf(c); return l&&l.label==='interesse';}).length; var k=$('k-int'); if(k) k.textContent=n; }
+
+/* ---------- Brouillon de réponse ---------- */
+function draftBox(c){
+  var box=el('div','draft'), h=el('h3',null,'Brouillon de réponse');
+  var ta=document.createElement('textarea'); ta.id='draft-'+c.contactId; ta.hidden=true; ta.setAttribute('aria-label','Brouillon de réponse, modifiable');
+  var acts=el('div','acts'), gen=el('button','btn','Proposer une réponse'); gen.type='button';
+  var copy=el('button','btn ghost','Copier'); copy.type='button'; copy.hidden=true;
+  var hint=el('span','hint','Rien n\'est envoyé : relisez, modifiez, copiez, puis envoyez vous-même depuis Lemlist ou LinkedIn.');
+  acts.appendChild(gen); acts.appendChild(copy); box.appendChild(h); box.appendChild(ta); box.appendChild(acts); box.appendChild(hint);
+  var running=null;
+  gen.addEventListener('click',function(){
+    if(running){ running.abort(); return; }
+    running=new AbortController(); gen.textContent='Arrêter'; ta.hidden=false; ta.value='Claude rédige…';
+    var thread=(c._acts||[]).slice().reverse().map(function(a){ return (isInbound(a)?'LEAD':'NOUS')+' ('+(/linkedin/i.test(a.type||'')?'LinkedIn':'email')+')'+(a.subject?' — objet : '+a.subject:'')+'\n'+clip(a.message,1500); }).join('\n\n---\n\n');
+    var li=c.lastRepliedChannel==='linkedin';
+    var prompt='Rédige la prochaine réponse de Geordy Akoue (Account Manager, WLFG Consulting, qui travaille avec Garry Yankson, fondateur, « Creative Venture Builder & Advisor ») à ce lead.\n'+
+      'Règles absolues : aucun prix, aucune remise, aucun lien de paiement ; ne jamais parler de coproduction ni proposer de coproduire ; aucun fait inventé sur le lead ou son entreprise ; ne promets rien que le fil ne contient pas.\n'+
+      'Écris dans la langue du lead. Ton chaleureux, direct, phrases courtes. '+(li?'Canal LinkedIn : 40 à 80 mots, pas d\'objet, pas de signature longue (juste « Geordy »).':'Canal email : 60 à 120 mots, pas de ligne d\'objet, signature : Geordy Akoue / Account Manager, WLFG Consulting.')+'\n'+
+      'Réponds à ce que le lead a dit en dernier. S\'il est intéressé, propose un échange de 20 à 30 minutes et demande ses disponibilités. S\'il refuse, remercie brièvement sans insister.\n'+
+      'Donne UNIQUEMENT le texte du message, rien d\'autre.\n\nLead : '+(c.contactName||'')+(c.contactEmail?' <'+c.contactEmail+'>':'')+'\n\nFil (du plus ancien au plus récent) :\n\n'+thread;
+    sample(prompt,{signal:running.signal,cache:false,onText:function(u){ ta.value=u.text; }})
+      .then(function(r){ ta.value=r.text.trim(); copy.hidden=false; })
+      .catch(function(e){ if(e.code==='cancelled'){ if(e.text) ta.value=e.text; copy.hidden=!ta.value; return; }
+        ta.value=e.text||''; hint.textContent={not_granted:'Vous n\'avez pas autorisé Claude pour cette page.',rate_limited:'Limite d\'utilisation atteinte, réessayez plus tard.'}[e.code]||'La rédaction a échoué, réessayez.'; })
+      .then(function(){ running=null; gen.textContent='Proposer une autre version'; });
+  });
+  copy.addEventListener('click',function(){
+    var done=function(){ copy.textContent='Copié'; setTimeout(function(){copy.textContent='Copier';},1500); };
+    try{ navigator.clipboard.writeText(ta.value).then(done,function(){ ta.select(); }); }catch(e){ ta.select(); }
+  });
+  return box;
 }
 
 /* ---------- Stats par campagne ---------- */
@@ -341,7 +438,7 @@ function refresh(fresh){
   var btn=$('refresh'); btn.disabled=true; btn.classList.add('busy');
   ['lem-note','camp-note','gm-note','hs-note'].forEach(function(n){note(n,null);});
   var errors=[];
-  var pL=loadLemlist(fresh).then(function(r){ return loadCamp(r.ids,fresh).catch(function(e){ note('camp-note',errText(e,'Lemlist')); }); })
+  var pL=loadLemlist(fresh).then(function(r){ updateIntKpi(); classify(); return loadCamp(r.ids,fresh).catch(function(e){ note('camp-note',errText(e,'Lemlist')); }); })
     .catch(function(e){ errors.push(e); note('lem-note',errText(e,'Lemlist')); note('camp-note',errText(e,'Lemlist')); });
   var pG=loadGmail(fresh).catch(function(e){ errors.push(e); note('gm-note',errText(e,'Gmail')); $('k-gm').textContent='–'; });
   var pH=loadHubspot(fresh).catch(function(e){ errors.push(e); note('hs-note',errText(e,'HubSpot')); $('k-hs').textContent='–'; });
@@ -362,7 +459,9 @@ document.querySelector('#s-lem .tabs').addEventListener('click',function(e){ var
   [].forEach.call(document.querySelectorAll('#s-lem .tab'),function(t){ t.setAttribute('aria-pressed',t===b?'true':'false'); }); renderLem(); });
 $('refresh').addEventListener('click',function(){ refresh(true); });
 
-var ready=window.claude && typeof window.claude.use==='function' ? window.claude.use('mcp') : Promise.resolve(null);
+var hasClaude=window.claude && typeof window.claude.use==='function';
+if(hasClaude) window.claude.use('sample').then(function(s){ sample=s; if(s && convs.length) classify(); }).catch(function(){});
+var ready=hasClaude ? window.claude.use('mcp') : Promise.resolve(null);
 ready.then(function(m){
   mcp=m;
   if(!mcp){
