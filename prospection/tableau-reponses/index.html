@@ -105,6 +105,9 @@ ul.list{list-style:none;margin:0;padding:0}
 .draft textarea{width:100%;min-height:160px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-size:13px;background:var(--panel);color:var(--ink)}
 .draft .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .draft .hint{font-size:12px;color:var(--muted)}
+.topo{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.topo-ul{margin:0;padding-left:18px;font-size:13px}
+.trad{font-size:12.5px;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;white-space:pre-wrap}
 footer{font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.busy .spin{animation:none}}
 </style>
@@ -295,7 +298,14 @@ function loadThread(c,th){
       th.appendChild(m);
     });
     c._acts=(p&&p.activities)||[];
-    if(sample && acts.length) th.appendChild(draftBox(c));
+    if(sample && acts.length){
+      var camps={}; acts.forEach(function(a){ if(a.campaignId) camps[campNames[a.campaignId]||a.campaignId]=1; });
+      th.insertBefore(assistBox({
+        key:'lem|'+c.contactId+'|'+c.lastRepliedAt, nom:c.contactName||'', email:c.contactEmail||'',
+        canal:c.lastRepliedChannel==='linkedin'?'linkedin':'email', campagnes:Object.keys(camps),
+        messages:acts.map(function(a){ return {de:isInbound(a)?'LEAD':'NOUS (Geordy/Garry)',date:a.createdAt,canal:/linkedin/i.test(a.type||'')?'LinkedIn':'email',objet:a.subject||'',texte:clip(a.message,1500)}; })
+      }), th.children[1]||null);
+    }
   }).catch(function(err){ th.textContent=''; th.appendChild(el('div','muted',errText(err,'Lemlist'))); });
 }
 
@@ -345,7 +355,53 @@ function classify(){
 }
 function updateIntKpi(){ var n=convs.filter(function(c){var l=labelOf(c); return l&&l.label==='interesse';}).length; var k=$('k-int'); if(k) k.textContent=n; }
 
-/* ---------- Brouillon de réponse ---------- */
+/* ---------- Topo + réponse proposée (Lemlist et Gmail) ---------- */
+var RULES='Contexte : WLFG Consulting (Garry Yankson, fondateur, « Creative Venture Builder & Advisor » ; Geordy Akoue, Account Manager) accompagne les entreprises créatives (animation, cinéma, jeu vidéo, BD/webtoon, musique, mode, IA créative) : conseil en stratégie et structuration, formation WLFG Blueprint (business model, positionnement, commercialisation, croissance), développement et valorisation de propriétés intellectuelles.\n'+
+  'Règles absolues : aucun prix, aucune remise, aucun lien de paiement ; ne jamais parler de coproduction ni proposer de coproduire ; aucun fait inventé ; ne promets rien qui ne figure pas dans l\'échange.';
+function threadText(ctx){ return ctx.messages.map(function(m){ return '['+m.de+' · '+m.canal+' · '+(m.date||'')+']'+(m.objet?' Objet : '+m.objet:'')+'\n'+m.texte; }).join('\n\n---\n\n'); }
+function assistBox(ctx){
+  var box=el('div','draft'); box.appendChild(el('h3',null,'Topo de l\'échange'));
+  var topo=el('div','topo'); topo.appendChild(el('div','hint','Claude lit l\'échange…')); box.appendChild(topo);
+  var acts=el('div','acts'), gen=el('button','btn','Proposer une réponse'); gen.type='button';
+  var copy=el('button','btn ghost','Copier la réponse'); copy.type='button'; copy.hidden=true;
+  acts.appendChild(gen); acts.appendChild(copy);
+  var ta=document.createElement('textarea'); ta.id='draft-'+ctx.key.replace(/[^a-zA-Z0-9_-]/g,'_'); ta.hidden=true; ta.setAttribute('aria-label','Réponse proposée, modifiable');
+  var tr=el('div','trad'); tr.hidden=true;
+  var hint=el('span','hint','Rien n\'est envoyé : relisez, modifiez, copiez, puis envoyez vous-même depuis '+(ctx.canal==='linkedin'?'LinkedIn ou Lemlist.':'Lemlist ou Gmail.'));
+  box.appendChild(acts); box.appendChild(ta); box.appendChild(tr); box.appendChild(hint);
+  var topoData=null;
+  var head='Lead : '+ctx.nom+(ctx.email?' <'+ctx.email+'>':'')+'\nCanal principal : '+ctx.canal+(ctx.campagnes&&ctx.campagnes.length?'\nCampagne(s) Lemlist : '+ctx.campagnes.join(', '):'')+'\n\nÉchange complet (du plus ancien au plus récent) :\n\n'+threadText(ctx);
+  var p1=RULES+'\n\nFais le topo de cet échange commercial pour Geordy, EN FRANÇAIS, quelle que soit la langue du lead.\n'+
+    'Réponds UNIQUEMENT par un objet JSON : {"langue":"langue du lead","ce_quil_dit":"ce que le lead a écrit dans son ou ses derniers messages, traduit et résumé en français (2-3 phrases)","ce_quil_veut":"ce qu\'il attend de nous","historique":["3 à 5 puces : comment l\'échange a commencé (campagne, événement), ce qu\'on lui a envoyé, ce qui a été convenu"],"ce_qui_manque":["ce à quoi on n\'a pas encore répondu ou ce qu\'on n\'a pas fourni ; tableau vide si rien"],"prochaine_action":"une phrase","priorite":"haute|moyenne|basse"}\n\n'+head;
+  sample.json(p1,{cache:{gcTime:86400000}}).then(function(t){
+    topoData=t||{}; topo.textContent='';
+    var line=el('div','topo-l'); line.appendChild(el('b',null,'Langue : ')); line.appendChild(document.createTextNode((t.langue||'?')+' · priorité '+(t.priorite||'?'))); topo.appendChild(line);
+    [['Ce qu\'il dit (en français)',t.ce_quil_dit],['Ce qu\'il veut',t.ce_quil_veut],['Prochaine action',t.prochaine_action]].forEach(function(r){ if(!r[1]) return; var d=el('div','topo-l'); d.appendChild(el('b',null,r[0]+' : ')); d.appendChild(document.createTextNode(String(r[1]))); topo.appendChild(d); });
+    [['Historique',t.historique],['Ce qui manque de notre côté',t.ce_qui_manque]].forEach(function(r){ if(!Array.isArray(r[1])||!r[1].length) return; topo.appendChild(el('b',null,r[0]+' :')); var ul=el('ul','topo-ul'); r[1].forEach(function(x){ ul.appendChild(el('li',null,String(x))); }); topo.appendChild(ul); });
+  }).catch(function(e){ topo.textContent=''; topo.appendChild(el('div','hint',{not_granted:'Vous n\'avez pas autorisé Claude pour cette page.',rate_limited:'Limite d\'utilisation atteinte, réessayez plus tard.'}[e&&e.code]||'Le topo a échoué ; rouvrez le fil pour réessayer.')); });
+  var busyGen=false;
+  gen.addEventListener('click',function(){
+    if(busyGen) return; busyGen=true; gen.disabled=true; ta.hidden=false; ta.value='Claude rédige…'; tr.hidden=true;
+    var li=ctx.canal==='linkedin';
+    var p2=RULES+'\n\nRédige la prochaine réponse de Geordy Akoue à ce lead, dans LA LANGUE DU LEAD. Ton chaleureux, direct, phrases courtes. '+
+      (li?'Canal LinkedIn : 40 à 80 mots, pas d\'objet, signé simplement « Geordy ».':'Canal email : 60 à 120 mots, pas de ligne d\'objet, signature : Geordy Akoue / Account Manager, WLFG Consulting.')+
+      ' Réponds à ce que le lead a dit en dernier et comble ce qui manque. S\'il est intéressé, propose un échange de 20 à 30 minutes et demande ses disponibilités. S\'il refuse, remercie brièvement sans insister.\n'+
+      (topoData?'Topo déjà établi : '+JSON.stringify(topoData)+'\n':'')+
+      'Réponds UNIQUEMENT par un objet JSON : {"reponse":"le message prêt à envoyer","traduction_fr":"la traduction française du message, ou une chaîne vide s\'il est déjà en français"}\n\n'+head;
+    sample.json(p2,{cache:false}).then(function(r){
+      ta.value=String((r&&r.reponse)||'').trim(); copy.hidden=!ta.value;
+      if(r && r.traduction_fr){ tr.textContent=''; tr.appendChild(el('b',null,'En français : ')); tr.appendChild(document.createTextNode(String(r.traduction_fr))); tr.hidden=false; }
+    }).catch(function(e){ ta.value=(e&&e.text)||''; hint.textContent={not_granted:'Vous n\'avez pas autorisé Claude pour cette page.',rate_limited:'Limite d\'utilisation atteinte, réessayez plus tard.'}[e&&e.code]||'La rédaction a échoué, réessayez.'; })
+      .then(function(){ busyGen=false; gen.disabled=false; gen.textContent='Proposer une autre version'; });
+  });
+  copy.addEventListener('click',function(){
+    var done=function(){ copy.textContent='Copié'; setTimeout(function(){copy.textContent='Copier la réponse';},1500); };
+    try{ navigator.clipboard.writeText(ta.value).then(done,function(){ ta.select(); }); }catch(e){ ta.select(); }
+  });
+  return box;
+}
+
+/* ---------- Ancien brouillon (remplacé par assistBox) ---------- */
 function draftBox(c){
   var box=el('div','draft'), h=el('h3',null,'Brouillon de réponse');
   var ta=document.createElement('textarea'); ta.id='draft-'+c.contactId; ta.hidden=true; ta.setAttribute('aria-label','Brouillon de réponse, modifiable');
@@ -398,16 +454,54 @@ function loadGmail(fresh){
     $('k-gm').textContent=th.length; $('gm-empty').hidden=th.length>0; $('gm-empty').textContent='Aucun email reçu sur cette période.';
     th.forEach(function(t){
       var msgs=t.messages||[]; var m=msgs[msgs.length-1]||{}; var first=msgs[0]||m;
-      var li=el('li','row'), b=el('div','row-b');
+      var li=el('li','row'), b=el('button','row-b'); b.type='button'; b.setAttribute('aria-expanded','false');
       var who=el('div','who'); who.appendChild(el('strong',null,m.sender||'Expéditeur inconnu'));
       if((m.labelIds||[]).indexOf('UNREAD')>=0) who.appendChild(chip('unread','Non lu'));
       if(t.messageCount>1) who.appendChild(chip('em',t.messageCount+' messages'));
       b.appendChild(who); b.appendChild(el('div','when',fmt(m.date)));
       b.appendChild(el('div','prev',(first.subject||'(sans objet)')+(m.snippet?' · '+m.snippet:'')));
-      var u=safeUrl(t.viewUrl||m.viewUrl); if(u){ var lk=el('div','links'); var a=el('a',null,'Ouvrir dans Gmail'); a.href=u; a.target='_blank'; a.rel='noopener'; lk.appendChild(a); b.appendChild(lk); }
-      li.appendChild(b); list.appendChild(li);
+      var th=el('div','thread'); th.hidden=true;
+      b.addEventListener('click',function(){
+        var open=b.getAttribute('aria-expanded')==='true'; b.setAttribute('aria-expanded',open?'false':'true'); th.hidden=open;
+        if(!open && !th.dataset.loaded) loadGmailThread(t,th);
+      });
+      li.appendChild(b); li.appendChild(th); list.appendChild(li);
     });
   });
+}
+
+function cleanMail(s){
+  var out=[], lines=String(s||'').split('\n');
+  for(var i=0;i<lines.length;i++){ var l=lines[i];
+    if(/^\s*>/.test(l)) continue;
+    var tl=l.trim();
+    if(/^(Le|On|El|Am) .*\d{1,2}:\d{2}/.test(tl) || /(a écrit|wrote|escribió)\s*:\s*$/i.test(tl) || /^-----\s*Original/i.test(tl)) break;
+    out.push(l); }
+  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+function loadGmailThread(t,th){
+  th.textContent=''; th.appendChild(el('div','muted','Chargement de l\'échange…'));
+  call(GM,'get_thread',{threadId:t.id,messageFormat:'PLAIN_TEXT'},false).then(function(p){
+    th.textContent=''; th.dataset.loaded='1';
+    var msgs=(p&&p.messages)||[];
+    var u=safeUrl(p&&p.viewUrl); if(u){ var lk=el('div','links'); var a=el('a',null,'Ouvrir dans Gmail'); a.href=u; a.target='_blank'; a.rel='noopener'; lk.appendChild(a); th.appendChild(lk); }
+    var lead='', ctxMsgs=[];
+    msgs.forEach(function(m){
+      var ours=(m.labelIds||[]).indexOf('SENT')>=0;
+      if(!ours && !lead) lead=m.sender||'';
+      var body=cleanMail(m.plaintextBody||m.snippet||'');
+      var d=el('div','msg '+(ours?'out':'in')), meta=el('div','meta');
+      meta.appendChild(el('span',null,(ours?'Nous':(m.sender||'Expéditeur'))+' · '+fmt(m.date)));
+      d.appendChild(meta); if(m.subject) d.appendChild(el('div',null,m.subject));
+      d.appendChild(document.createTextNode(body)); th.appendChild(d);
+      ctxMsgs.push({de:ours?'NOUS (Geordy/Garry)':'LEAD',date:m.date,canal:'email',objet:m.subject||'',texte:clip(body,1500)});
+    });
+    if(!msgs.length) th.appendChild(el('div','muted','Aucun message dans ce fil.'));
+    if(sample && msgs.length){
+      var nameFromDisp=''; msgs.forEach(function(m){ (m.addressDisplayNames||[]).forEach(function(x){ if(x.emailAddress===lead && x.displayName) nameFromDisp=x.displayName; }); });
+      th.insertBefore(assistBox({key:'gm|'+t.id+'|'+msgs.length,nom:nameFromDisp||lead,email:lead,canal:'email',campagnes:[],messages:ctxMsgs.slice(-10)}), th.children[1]||null);
+    }
+  }).catch(function(err){ th.textContent=''; th.appendChild(el('div','muted',errText(err,'Gmail'))); });
 }
 
 /* ---------- HubSpot ---------- */
