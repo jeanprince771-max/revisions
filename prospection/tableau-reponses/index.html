@@ -256,6 +256,7 @@ function renderLem(){
     var who=el('div','who'); who.appendChild(el('strong',null,c.contactName||c.contactEmail||'Contact'));
     who.appendChild(c.lastRepliedChannel==='linkedin'?chip('li','LinkedIn'):chip('em','Email'));
     who.appendChild(c.isYourTurn?chip('todo','C\'est à vous'):chip('done','Répondu'));
+    if(c.contactEmail) who.appendChild(el('span','muted',c.contactEmail));
     b.appendChild(who); b.appendChild(el('div','when',fmt(c.lastRepliedAt)));
     var pv=(c.lastRepliedSubject? c.lastRepliedSubject+' · ':'')+(c.lastRepliedMessagePreview||'').replace(/\s+/g,' ');
     b.appendChild(el('div','prev',pv));
