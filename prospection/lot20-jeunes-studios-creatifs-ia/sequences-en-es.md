@@ -5,10 +5,10 @@
 - 3 emails dans le même fil : jour 0, jour 4, jour 9. Variables : {{firstName}}, {{companyName}}.
 - Aucun prix, aucune remise, aucun lien de paiement, aucune mention de coproduction.
 
-## EN
-1. **Subject : {{companyName}} and what comes next.** Geordy introduces himself and Garry (15 years in the creative industries). We help small studios with positioning, pricing and finding the next clients, at home and abroad. Asks for a 30-minute call. Double signature (Geordy Akoue, Account Manager + Garry Yankson, Founder) and an unsubscribe line.
-2. **Day 4 :** the three questions founders ask (who pays and at what level, how to explain the offer in one sentence, how to land clients abroad). Offers a short call.
-3. **Day 9 :** last note, no pressure, asks to be pointed to whoever handles business development. Unsubscribe line.
-
-## ES
-Même structure, en espagnol, en tutoyant. Objet du premier email : « {{companyName}} y el siguiente paso ».
+## Version 2 (04/12/2026), après retours de Geordy
+- Mise en forme d'un vrai email : paragraphes aérés, phrases clés en gras, liste à puces dans le premier email, liste numérotée dans le deuxième.
+- Contenu repris des autres campagnes WLFG : stratégie commerciale, développement international, choix des marchés, offre claire pour l'étranger, pipeline commercial, valorisation des propriétés intellectuelles, réseau international de Garry.
+- Objets en forme de question :
+  - EN : « What would it take for {{companyName}} to win clients abroad? »
+  - ES : « ¿Y si {{companyName}} trabajara con clientes internacionales? »
+- Email 3 : proposition de recevoir par écrit 2 ou 3 marchés cibles, reprise de la campagne de relance des studios d'animation.
