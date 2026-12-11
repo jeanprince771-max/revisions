@@ -4,6 +4,9 @@ import requests
 from collecte import cache
 
 
+LECTURE_SEULE = False   # True pendant l'affichage : on lit le cache sans jamais consommer de quota
+
+
 class QuotaEpuise(Exception):
     pass
 
@@ -21,6 +24,11 @@ def appeler(con, source, cle_cache, ttl, url, params=None, headers=None, quota_m
     - Sinon : renvoie l'ancien cache s'il existe (périmé), ou lève QuotaEpuise.
     """
     import time
+    if LECTURE_SEULE:
+        ancien, quand = cache.lire_cache_perime(con, cle_cache)
+        if ancien is None:
+            raise QuotaEpuise("donnée absente du cache (lancez une mise à jour)")
+        return ancien, quand, True
     frais = cache.lire_cache(con, cle_cache, ttl)
     if frais is not None:
         r = con.execute("SELECT recupere_le FROM http_cache WHERE cle=?", (cle_cache,)).fetchone()

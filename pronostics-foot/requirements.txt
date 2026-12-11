@@ -3,5 +3,5 @@ scipy>=1.11
 pandas>=2.1
 requests>=2.31
 python-dotenv>=1.0
-streamlit>=1.36
+streamlit>=1.46
 pytest>=8.0
