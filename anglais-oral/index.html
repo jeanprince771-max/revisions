@@ -74,7 +74,10 @@ main{display:grid;grid-template-columns:minmax(0,820px);justify-content:center;m
 .msg.help ul{margin:0;padding-left:18px}
 .msg .tools{display:flex;gap:6px;margin-top:6px}
 .msg .tools button{border:0;background:var(--bg);border-radius:8px;padding:2px 8px;font-size:12px;color:var(--mute)}
-.msg.masked .txt{filter:blur(6px);user-select:none;pointer-events:none}
+.msg.masked .txt,.msg.masked .trfr{filter:blur(6px);user-select:none;pointer-events:none}
+.trfr{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);color:var(--mute);font-size:14px;font-style:italic}
+.trfr:empty{display:none}
+.textin input.rec{border-color:var(--listen);box-shadow:0 0 0 3px rgba(220,38,38,.15)}
 .w{border-radius:4px;cursor:pointer}
 .w:hover{background:rgba(37,99,235,.14)}
 .typing::after{content:"▍";animation:blink 1s steps(1) infinite}
@@ -215,7 +218,7 @@ main{display:grid;grid-template-columns:minmax(0,820px);justify-content:center;m
     <div class="starters" id="starters"></div>
     <div class="live-tr" id="liveTr"></div>
     <form class="row" id="typeForm" autocomplete="off">
-      <div class="textin"><input id="typeInput" placeholder="Type your answer… (ou parle avec le micro)" aria-label="Type your message"><button class="send" type="submit">Send</button></div>
+      <div class="textin"><input id="typeInput" placeholder="Clique sur 🎤 pour enregistrer ta réponse, ou écris-la ici…" aria-label="Type your message"><button class="send" type="submit">Send ➤</button></div>
     </form>
     <div class="controls">
       <div class="side left">
@@ -241,7 +244,7 @@ main{display:grid;grid-template-columns:minmax(0,820px);justify-content:center;m
   <div class="avatar big">A</div>
   <h2>Hi, I'm Alex 👋</h2>
   <p>I'd love to chat with you in English. I'll ask you questions, you answer however you can, and we just talk, like on a call.</p>
-  <p class="fr">Alex te parle, puis le micro s'ouvre tout seul : tu réponds à voix haute, sans chercher la phrase parfaite. Quand tu fais une erreur, Alex te glisse une petite correction écrite sous ta phrase, sans couper la discussion.</p>
+  <p class="fr">Alex te pose une question (avec la traduction en français dessous). Clique sur 🎤 pour enregistrer ta réponse, re-clique pour arrêter, relis-la puis clique sur Send. Si tu fais une erreur, Alex te glisse une petite correction sous ta phrase. Chrome va te demander une fois l'accès au micro : clique sur « Autoriser ».</p>
   <button class="hbtn primary go" id="startCall" type="button">📞 Start talking with Alex</button>
   <div class="actions" style="justify-content:center"><button class="hbtn" id="startTopic" type="button">Choose a topic first</button></div>
 </div></div>
@@ -258,6 +261,7 @@ main{display:grid;grid-template-columns:minmax(0,820px);justify-content:center;m
   <h2>Settings</h2><p class="fr">Réglages enregistrés dans ce navigateur.</p>
   <div class="field"><label>API key</label><div class="row"><input id="setKey" type="password" style="flex:1" autocomplete="off"><button class="hbtn" id="setKeyShow" type="button">Show</button></div><span class="hint">Changer la clé : colle la nouvelle et clique sur Save.</span></div>
   <div class="field"><label for="setModel">Model</label><select id="setModel"><option value="claude-haiku-5-5">Claude Haiku 5.5 — fast (recommended)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 — richer, slower</option></select></div>
+  <div class="field"><label><input type="checkbox" id="setFr" style="width:auto;margin-right:6px">Show the French translation under Alex's replies</label><span class="hint">Traduction française en petit sous chaque réplique d'Alex.</span></div>
   <div class="field"><label for="setLevel">Your level</label><select id="setLevel"><option value="B1">B1 — intermediate</option><option value="B2">B2 — upper intermediate</option><option value="C1">C1 — advanced</option></select></div>
   <div class="field"><label for="setVoice">AI voice</label><select id="setVoice"></select><span class="hint">Voix anglaises (US / UK) installées sur ton ordinateur. Les voix « Google » de Chrome sont les plus naturelles.</span></div>
   <div class="field"><label for="setRate">Speech speed: <span id="rateVal">1.0</span></label><input id="setRate" type="range" min="0.7" max="1.2" step="0.05"></div>
@@ -317,9 +321,9 @@ const LS = {
   get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-const DEFAULTS = { model: "claude-haiku-5-5", level: "B1", voice: "", rate: 1.0, silence: 1.5, countdown: 5, handsFree: true, listening: false };
+const DEFAULTS = { model: "claude-haiku-5-5", level: "B1", voice: "", rate: 1.0, silence: 1.5, countdown: 5, handsFree: false, listening: false, showFr: true };
 const S = { ...DEFAULTS, ...LS.get("su.settings", {}) };
-if (!S.v2) { S.handsFree = true; S.v2 = true; }
+if (!S.v3) { S.handsFree = false; S.showFr = true; S.v3 = true; }
 let apiKey = LS.get("su.key", "");
 const saveSettings = () => LS.set("su.settings", S);
 const $ = id => document.getElementById(id);
@@ -386,12 +390,13 @@ How you speak (field "reply", read aloud by text-to-speech):
 Coaching (fields "feedback" and "better_version"; shown silently in a side panel, never spoken):
 - Only look at the learner's LAST message.
 - "feedback": at most 2 corrections, the most useful ones (grammar errors, wrong word, French calques/false friends, unnatural phrasing). Each item: "original" = their exact words, "correction" = corrected words, "explication" = a very short explanation IN FRENCH (max 15 words). Ignore capitalisation, punctuation and speech-recognition glitches. Empty array if nothing important.
+- "reply_fr": a natural French translation of your reply (shown in small print under it, never read aloud).
 - "better_version": their whole last message as a native speaker would naturally say it, same meaning and register. Empty string if there is no learner message yet.
 
-Answer with ONE JSON object only, exactly: {"reply": string, "feedback": [{"original": string, "correction": string, "explication": string}], "better_version": string}. No text before or after it.`;
+Answer with ONE JSON object only, exactly: {"reply": string, "reply_fr": string, "feedback": [{"original": string, "correction": string, "explication": string}], "better_version": string}. No text before or after it.`;
 }
-const SCHEMA_CONV = { type:"object", additionalProperties:false, required:["reply","feedback","better_version"], properties:{
-  reply:{ type:"string" },
+const SCHEMA_CONV = { type:"object", additionalProperties:false, required:["reply","reply_fr","feedback","better_version"], properties:{
+  reply:{ type:"string" }, reply_fr:{ type:"string" },
   feedback:{ type:"array", items:{ type:"object", additionalProperties:false, required:["original","correction","explication"], properties:{ original:{type:"string"}, correction:{type:"string"}, explication:{type:"string"} } } },
   better_version:{ type:"string" } } };
 const SCHEMA_STARTERS = { type:"object", additionalProperties:false, required:["starters"], properties:{ starters:{ type:"array", items:{type:"string"} } } };
@@ -487,11 +492,11 @@ function partialField(text, key){
 function normalizeConv(text){
   const j = parseJSONLoose(text);
   if (j && typeof j.reply === "string") {
-    return { reply: j.reply.trim(), feedback: Array.isArray(j.feedback) ? j.feedback.filter(f => f && f.correction).slice(0, 2) : [], better_version: typeof j.better_version === "string" ? j.better_version.trim() : "" };
+    return { reply: j.reply.trim(), reply_fr: typeof j.reply_fr === "string" ? j.reply_fr.trim() : "", feedback: Array.isArray(j.feedback) ? j.feedback.filter(f => f && f.correction).slice(0, 2) : [], better_version: typeof j.better_version === "string" ? j.better_version.trim() : "" };
   }
   // Malformed JSON: keep whatever reply we can find, never show raw JSON to the user.
   const r = partialField(text, "reply");
-  return { reply: (r || text.replace(/[{}"]/g, "").trim() || "Sorry, could you say that again?"), feedback: [], better_version: "" };
+  return { reply: (r || text.replace(/[{}"]/g, "").trim() || "Sorry, could you say that again?"), reply_fr: partialField(text, "reply_fr") || "", feedback: [], better_version: "" };
 }
 
 /* =========================================================
@@ -506,7 +511,7 @@ function addBubble(role, text, opts = {}){
   const d = document.createElement("div");
   d.className = "msg " + role;
   if (role === "ai") {
-    d.innerHTML = `<span class="who">Alex</span><div class="txt">${wordsHTML(text)}</div><div class="tools"><button data-act="play" title="Réécouter">🔊</button>${S.listening ? '<button data-act="show">Show text</button>' : ""}</div>`;
+    d.innerHTML = `<span class="who">Alex</span><div class="txt">${wordsHTML(text)}</div><div class="trfr"${S.showFr === false ? " hidden" : ""}></div><div class="tools"><button data-act="play" title="Réécouter">🔊</button>${S.listening ? '<button data-act="show">Show text</button>' : ""}</div>`;
     if (S.listening && !opts.noMask) d.classList.add("masked");
     d.dataset.text = text;
   } else d.textContent = text;
@@ -589,13 +594,19 @@ async function askAI(userText, myBubble){
   lastReply = out.reply;
   session.aiReplies.push(out.reply);
   setAIBubble(bubble, out.reply, true);
+  bubble.querySelector(".trfr").textContent = out.reply_fr ? "🇫🇷 " + out.reply_fr : "";
   if (S.listening) { bubble.classList.add("masked"); const tools = bubble.querySelector(".tools"); if (!tools.querySelector('[data-act="show"]')) tools.insertAdjacentHTML("beforeend", '<button data-act="show">Show text</button>'); }
   if (userText) { addCoach(userText, out, myBubble); out.feedback.forEach(f => session.feedback.push({ ...f, said: userText })); }
   busy = false;
   speak(out.reply);
 }
 
-$("typeForm").addEventListener("submit", e => { e.preventDefault(); const v = $("typeInput").value; $("typeInput").value = ""; sendUser(v, 0); });
+$("typeForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if (typeof recording === "function" && recording()) { stopListening(true); $("typeInput").classList.remove("rec"); }   // Send while recording: send what is in the box
+  const v = $("typeInput").value; if (!v.trim()) return;
+  $("typeInput").value = ""; const ms = pendingSpeakMs; pendingSpeakMs = 0; sendUser(v, ms);
+});
 
 /* =========================================================
    8. TEXT-TO-SPEECH (speechSynthesis)
@@ -732,32 +743,39 @@ function showLive(t){ $("liveTr").textContent = t ? "“" + t + "”" : ""; }
 
 /* ---- Big mic button: hold to talk, or toggle hands-free ---- */
 const mic = $("mic"); let micState = "idle";
-const MIC_LABELS = { idle: () => S.handsFree ? "Tap to start listening" : "Hold to talk (or Space)", listening: () => S.handsFree ? "Listening… (pause to send)" : "Listening… release to send", thinking: () => "Thinking…", speaking: () => "Speaking… (tap to interrupt)" };
-const MIC_ICONS = { idle: "🎤", listening: "🎙️", thinking: "💭", speaking: "🔊" };
-const STATUS = { idle: () => topic ? (S.handsFree ? "waiting for you…" : "your turn: hold the mic") : "your English conversation partner", listening: () => "is listening to you…", thinking: () => "is thinking…", speaking: () => "is talking…" };
+const MIC_LABELS = { idle: () => S.handsFree ? "Tap to start listening" : "Record · Enregistrer", listening: () => S.handsFree ? "Listening… (pause to send)" : "Recording… click to stop", thinking: () => "Thinking…", speaking: () => "Speaking… (tap to interrupt)" };
+const MIC_ICONS = { idle: "🎤", listening: "⏹", thinking: "💭", speaking: "🔊" };
+const STATUS = { idle: () => topic ? (S.handsFree ? "waiting for you…" : "your turn: click Record") : "your English conversation partner", listening: () => "is listening to you…", thinking: () => "is thinking…", speaking: () => "is talking…" };
 function setMic(s){ micState = s; mic.dataset.state = s; mic.textContent = MIC_ICONS[s]; $("micLabel").textContent = MIC_LABELS[s](); const ps = $("pstatus"); ps.textContent = STATUS[s](); ps.classList.toggle("on", s !== "idle"); }
-let pttDown = false;
-function pttStart(){
+let pendingSpeakMs = 0;
+const recording = () => recState && !recState.done && !recState.opts.lang;
+/* Click once to record, click again to stop. The words go into the text box:
+   you check them, then press Send. (Hands-free mode keeps the automatic send.) */
+async function toggleRecord(){
   if (qf.active) return;
-  if (!topic) { openTopics(); return; }
-  if (!SR) { toast("Reconnaissance vocale indisponible : utilise Chrome ou Edge."); return; }
-  if (!micReady) { ensureMic().then(ok => { if (ok) toast("Micro autorisé ✓ Maintiens à nouveau le bouton (ou Espace) pour parler."); }); return; }
-  if (micState === "speaking") { stopSpeaking(); setMic("idle"); if (!S.handsFree) { /* fall through to talk */ } else { startListening(); return; } }
+  if (!topic) { openOverlay("ovStart"); return; }
+  if (!SR) { toast("Reconnaissance vocale indisponible : utilise Chrome ou Edge, ou écris ta réponse."); return; }
+  if (micState === "speaking") { stopSpeaking(); setMic("idle"); }
   if (busy) return;
-  if (S.handsFree) { if (recState && !recState.done) stopListening(true); else startListening(); return; }
-  pttDown = startListening({ auto: false });
+  if (recording()) { if (S.handsFree) stopListening(true); else stopListening(false); return; }
+  if (!(await ensureMic())) return;
+  if (S.handsFree) { startListening(); return; }
+  const box = $("typeInput"), before = box.value.trim();
+  box.classList.add("rec");
+  startListening({ auto: false,
+    onText: t => { box.value = (before + " " + t).trim(); },
+    onDone: (t, ms) => {
+      box.classList.remove("rec");
+      if (t) { box.value = (before + " " + t).trim(); pendingSpeakMs += ms; box.focus(); toast("Relis ta phrase, corrige si besoin, puis clique sur Send ➤"); }
+      else toast("Je n'ai rien entendu. Clique sur 🎤 et parle un peu plus fort.");
+    } });
 }
-function pttEnd(){ if (!S.handsFree && pttDown) { pttDown = false; stopListening(false); } }
-mic.addEventListener("pointerdown", e => { e.preventDefault(); try { mic.setPointerCapture(e.pointerId); } catch {} pttStart(); });
-mic.addEventListener("pointerup", pttEnd);
-mic.addEventListener("pointercancel", pttEnd);
-mic.addEventListener("contextmenu", e => e.preventDefault());
+mic.addEventListener("click", e => { e.preventDefault(); toggleRecord(); });
 const typingTarget = el => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
 window.addEventListener("keydown", e => {
   if (e.code !== "Space" || e.repeat || typingTarget(document.activeElement) || document.querySelector(".overlay:not(.hidden)")) return;
-  e.preventDefault(); pttStart();
+  e.preventDefault(); toggleRecord();
 });
-window.addEventListener("keyup", e => { if (e.code === "Space" && !typingTarget(document.activeElement)) { e.preventDefault(); pttEnd(); } });
 
 function applyMode(){ $("btnMode").setAttribute("aria-pressed", S.handsFree); setMic(micState); }
 $("btnMode").onclick = () => { S.handsFree = !S.handsFree; saveSettings(); applyMode(); if (!S.handsFree) stopListening(true); else if (topic && !busy && micState === "idle") startListening(); };
@@ -1035,6 +1053,7 @@ function fillSettings(){
   $("setKey").value = apiKey; $("setKey").type = "password"; $("setKeyShow").textContent = "Show";
   $("setModel").value = S.model; $("setLevel").value = S.level; if (hasTTS) loadVoices(); $("setVoice").value = S.voice;
   $("setRate").value = S.rate; $("rateVal").textContent = (+S.rate).toFixed(2);
+  $("setFr").checked = S.showFr !== false;
   $("setSilence").value = S.silence; $("silVal").textContent = (+S.silence).toFixed(1);
   $("setCount").value = S.countdown; $("cntVal").textContent = S.countdown;
 }
@@ -1050,7 +1069,8 @@ $("setSave").onclick = () => {
   if (k && !/^sk-ant-/.test(k)) { toast("La clé doit commencer par sk-ant-"); return; }
   if (k !== apiKey) { apiKey = k; LS.set("su.key", k); structuredOK = true; LS.set("su.structured", true); }
   const modelChanged = S.model !== $("setModel").value;
-  Object.assign(S, { model: $("setModel").value, level: $("setLevel").value, voice: $("setVoice").value, rate: +$("setRate").value, silence: +$("setSilence").value, countdown: +$("setCount").value });
+  Object.assign(S, { model: $("setModel").value, level: $("setLevel").value, voice: $("setVoice").value, rate: +$("setRate").value, silence: +$("setSilence").value, countdown: +$("setCount").value, showFr: $("setFr").checked });
+  document.querySelectorAll(".trfr").forEach(e => e.hidden = !S.showFr);
   if (modelChanged) { structuredOK = true; LS.set("su.structured", true); }
   saveSettings(); closeOverlay("ovSettings"); applyMode(); toast("Settings saved");
   if (!apiKey) openKeyModal();
