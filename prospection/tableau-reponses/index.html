@@ -1,4 +1,4 @@
-<title>Réponses Geordy</title>
+<title>Réponses WLFG</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
@@ -109,14 +109,34 @@ ul.list{list-style:none;margin:0;padding:0}
 .topo-ul{margin:0;padding-left:18px;font-size:13px}
 .trad{font-size:12.5px;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;white-space:pre-wrap}
 footer{font-size:12px;color:var(--muted)}
+.ver{font-size:13px;vertical-align:middle;background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:2px 7px;margin-left:6px}
+.srcbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.srcbar .lbl{font-size:12px;color:var(--muted);font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.src{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.src[aria-pressed="true"]{background:var(--navy);color:var(--bg);border-color:var(--navy)}
+.auto{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-left:auto}
+.alert{background:var(--todo-soft);color:var(--todo);border:1px solid var(--todo);border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600}
+.searchrow{padding:10px 16px;border-bottom:1px solid var(--line)}
+.searchrow input{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;background:var(--panel2);color:var(--ink)}
+.tblwrap{overflow-x:auto}
+table.health{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+table.health th,table.health td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.health th:first-child,table.health td:first-child{text-align:left;white-space:normal;min-width:180px}
+table.health th{color:var(--muted);font-weight:600;font-size:11.5px}
+td.bad{color:var(--todo);font-weight:700}
+.trow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.trow input[type=text]{flex:1 1 220px;min-width:0;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;font-size:12.5px;background:var(--panel);color:var(--ink)}
+.chip.cmp{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.row.done{opacity:.62}
 @media (prefers-reduced-motion:reduce){.busy .spin{animation:none}}
 </style>
 
 <div class="wrap">
   <div class="top">
     <div>
-      <h1>Réponses Geordy</h1>
-      <p>Dossier Lemlist « geordy campagnes 2027 » (email et LinkedIn), boîte Gmail et HubSpot. Lecture seule : rien n'est envoyé ni modifié.</p>
+      <h1>Réponses WLFG <span class="ver">V2</span></h1>
+      <p>Campagnes Lemlist (email et LinkedIn) des dossiers choisis, boîte Gmail et HubSpot. Lecture seule : rien n'est envoyé ni modifié.</p>
     </div>
     <div class="controls">
       <div class="seg" role="group" aria-label="Période" id="period">
@@ -128,7 +148,13 @@ footer{font-size:12px;color:var(--muted)}
       <button type="button" class="btn" id="refresh"><span class="spin" aria-hidden="true"></span>Actualiser</button>
     </div>
   </div>
+  <div class="srcbar">
+    <span class="lbl">Dossiers Lemlist</span>
+    <div class="chips" role="group" aria-label="Dossiers Lemlist" id="sources"></div>
+    <label class="auto"><input type="checkbox" id="autoref"> Actualiser toutes les 5 min</label>
+  </div>
   <div class="stamp" id="stamp" aria-live="polite">Pas encore actualisé.</div>
+  <div id="health-alert" class="alert" hidden></div>
 
   <div class="kpis" aria-label="Résumé">
     <div class="kpi"><b id="k-rep">–</b><span>leads ont répondu</span></div>
@@ -143,22 +169,24 @@ footer{font-size:12px;color:var(--muted)}
     <div class="card-h">
       <div><h2 id="h-lem">Lemlist · email et LinkedIn</h2><div class="sub" id="lem-sub">Conversations des campagnes du dossier, cliquez pour lire le fil.</div></div>
       <div class="tabs" role="group" aria-label="Filtre">
-        <button type="button" class="tab" data-f="all" aria-pressed="true">Toutes</button>
+        <button type="button" class="tab" data-f="open" aria-pressed="true">Non traitées</button>
+        <button type="button" class="tab" data-f="all" aria-pressed="false">Toutes</button>
         <button type="button" class="tab" data-f="todo" aria-pressed="false">À traiter</button>
         <button type="button" class="tab" data-f="int" aria-pressed="false">Intéressés</button>
         <button type="button" class="tab" data-f="linkedin" aria-pressed="false">LinkedIn</button>
         <button type="button" class="tab" data-f="email" aria-pressed="false">Email</button>
       </div>
     </div>
+    <div class="searchrow"><input type="search" id="q" placeholder="Rechercher un nom, une entreprise, un mot…" aria-label="Rechercher dans les conversations"></div>
     <div id="lem-note" hidden class="note"></div>
     <ul class="list" id="lem-list"></ul>
     <div class="empty" id="lem-empty">Cliquez sur « Actualiser » pour charger les réponses.</div>
   </section>
 
   <section class="card" id="s-camp" aria-labelledby="h-camp">
-    <div class="card-h"><div><h2 id="h-camp">Réponses par campagne</h2><div class="sub">Leads ayant répondu sur la période, tous canaux.</div></div></div>
+    <div class="card-h"><div><h2 id="h-camp">Santé des campagnes</h2><div class="sub">Depuis le lancement, emails. Au-delà de 5 % de rebonds, la réputation de l'adresse d'envoi est en danger.</div></div></div>
     <div id="camp-note" hidden class="note"></div>
-    <div class="bars" id="camp-bars"></div>
+    <div class="tblwrap"><table class="health" id="camp-table"><thead><tr><th scope="col">Campagne</th><th scope="col">Leads</th><th scope="col">Envoyés</th><th scope="col">Rebonds</th><th scope="col">Ouverts</th><th scope="col">Réponses</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <section class="card" id="s-gm" aria-labelledby="h-gm">
@@ -175,16 +203,24 @@ footer{font-size:12px;color:var(--muted)}
     <div class="empty" id="hs-empty">Pas encore chargé.</div>
   </section>
 
-  <footer>« C'est à vous » : le dernier message du fil vient du lead. Les messages LinkedIn arrivent dans Lemlist par synchronisation ; l'heure de la dernière synchronisation s'affiche en haut de la section Lemlist.</footer>
+  <footer>« C'est à vous » : le dernier message du fil vient du lead. Les marques « Traité » et les notes restent dans ce navigateur. Les messages LinkedIn arrivent dans Lemlist par synchronisation ; l'heure de la dernière synchronisation s'affiche en haut de la section Lemlist.</footer>
 </div>
 
 <script>
 (function(){
 'use strict';
-var FOLDER='cfo_4CfyePXDDGrx3Qcbs';
+var SOURCES=[{id:'geordy',label:'Geordy 2027',folder:'cfo_4CfyePXDDGrx3Qcbs'},{id:'midem',label:'MIDEM 2027',folder:'cfo_rWKXCFifS64Mr3Rd4'},{id:'wlfg',label:'WLFG 2027',folder:'cfo_oqvirDPSSDjHajP4a'}];
+var selected={geordy:true,midem:true};
+try{ var ss=JSON.parse(localStorage.getItem('reponses-wlfg:sources')||'null'); if(ss && typeof ss==='object') selected=ss; }catch(e){}
+var TKEY='reponses-wlfg:traite:v1', treat={};
+try{ treat=JSON.parse(localStorage.getItem(TKEY)||'{}')||{}; }catch(e){ treat={}; }
+function saveTreat(){ try{ var ks=Object.keys(treat); if(ks.length>600) ks.slice(0,ks.length-600).forEach(function(k){delete treat[k];}); localStorage.setItem(TKEY,JSON.stringify(treat)); }catch(e){} }
+function tkey(c){ return c.contactId; }
+function isDone(c){ var t=treat[tkey(c)]; return !!(t && t.done && t.at && new Date(t.at)>=new Date(c.lastRepliedAt)); }
+var campFolder={}, query='';
 var LEM='lemlist', GM='Gmail', HS='HubSpot';
 var OWNERS={'773219277':'Garry','78015851':'Mike'};
-var mcp=null, sample=null, days=7, filter='all', convs=[], busy=false;
+var mcp=null, sample=null, days=7, filter='open', convs=[], busy=false;
 try{ var sv=localStorage.getItem('reponses-geordy:periode'); if(sv!==null && /^(0|3|7|30)$/.test(sv)) days=+sv; }catch(e){}
 
 function $(id){return document.getElementById(id);}
@@ -224,8 +260,12 @@ function call(server,tool,input,fresh){
 /* ---------- Lemlist ---------- */
 var campNames={};
 function loadLemlist(fresh){
-  return call(LEM,'get_campaigns',{folderId:FOLDER,sortOrder:'desc',limit:100,offset:0},fresh).then(function(p){
-    var camps=(p && p.campaigns)||[]; var ids=camps.map(function(c){campNames[c.id]=c.name; return c.id;});
+  var srcs=SOURCES.filter(function(x){return selected[x.id];});
+  if(!srcs.length){ convs=[]; renderLem(); $('lem-sub').textContent='Choisissez au moins un dossier Lemlist.'; return Promise.resolve({ids:[]}); }
+  return Promise.all(srcs.map(function(x){ return call(LEM,'get_campaigns',{folderId:x.folder,sortOrder:'desc',limit:100,offset:0},fresh).then(function(p){
+      return ((p&&p.campaigns)||[]).filter(function(c){return c.status!=='archived';}).map(function(c){ campNames[c.id]=c.name; campFolder[c.id]=x.label; return c; }); }); }))
+  .then(function(lists){
+    var camps=[].concat.apply([],lists); var ids=camps.map(function(c){return c.id;});
     if(!ids.length){ convs=[]; renderLem(); return {ids:[]}; }
     var from=since().toISOString(), to=new Date().toISOString(), all=[], sync=null;
     function page(n){
@@ -238,7 +278,7 @@ function loadLemlist(fresh){
       var s=since().getTime();
       convs=all.filter(function(c){ return c.lastRepliedAt && new Date(c.lastRepliedAt).getTime()>=s; });
       convs.sort(function(a,b){ return new Date(b.lastRepliedAt)-new Date(a.lastRepliedAt); });
-      var sub='Conversations des '+ids.length+' campagnes du dossier, cliquez pour lire le fil.';
+      var sub=ids.length+' campagnes ('+srcs.map(function(x){return x.label;}).join(', ')+'). Cliquez sur une conversation pour lire le fil.';
       if(sync && sync[0]){ var st=sync[0]; var lab={synced:'à jour',recent:'récente',syncing:'en cours',failed:'incomplète',paused:'en pause','no-linkedin':'aucun compte LinkedIn connecté','rate-limited':'limitée'}[st.status]||st.status;
         sub+=' Synchro LinkedIn : '+lab+(st.lastSyncedAt?' ('+fmt(st.lastSyncedAt)+')':'')+'.'; }
       $('lem-sub').textContent=sub;
@@ -251,18 +291,32 @@ function renderLem(){
   var todo=convs.filter(function(c){return c.isYourTurn;}).length;
   var li=convs.filter(function(c){return c.lastRepliedChannel==='linkedin';}).length;
   $('k-rep').textContent=convs.length; $('k-todo').textContent=todo; $('k-li').textContent=li;
-  var shown=convs.filter(function(c){ var lb=labelOf(c); return filter==='all' || (filter==='todo'&&c.isYourTurn) || (filter==='int'&&lb&&lb.label==='interesse') || c.lastRepliedChannel===filter; });
+  var PRI={interesse:0,infos:1,plus_tard:3,neutre:4,refus:5,auto:6};
+  var shown=convs.filter(function(c){ var lb=labelOf(c);
+      var ok= filter==='all' || (filter==='open'&&!isDone(c)) || (filter==='todo'&&c.isYourTurn&&!isDone(c)) || (filter==='int'&&lb&&lb.label==='interesse') || c.lastRepliedChannel===filter;
+      if(!ok) return false;
+      if(query){ var hay=[c.contactName,c.contactEmail,c.lastRepliedSubject,c.lastRepliedMessagePreview,c._camp,lb&&lb.resume].join(' ').toLowerCase(); if(hay.indexOf(query)<0) return false; }
+      return true; })
+    .sort(function(a,b){ var da=isDone(a)?1:0, db=isDone(b)?1:0; if(da!==db) return da-db;
+      var ta=a.isYourTurn?0:1, tb=b.isYourTurn?0:1; if(ta!==tb) return ta-tb;
+      var la=labelOf(a), lb2=labelOf(b), pa=la?(PRI[la.label]!=null?PRI[la.label]:2):2, pb=lb2?(PRI[lb2.label]!=null?PRI[lb2.label]:2):2; if(pa!==pb) return pa-pb;
+      return new Date(b.lastRepliedAt)-new Date(a.lastRepliedAt); });
+  var opn=convs.filter(function(c){return !isDone(c);}).length;
+  var tOpen=document.querySelector('#s-lem .tab[data-f="open"]'); if(tOpen) tOpen.textContent='Non traitées ('+opn+')';
   $('lem-empty').hidden=shown.length>0;
   $('lem-empty').textContent= convs.length? 'Aucune conversation pour ce filtre.' : 'Aucune réponse sur cette période.';
   shown.forEach(function(c){
-    var li=el('li','row'), b=el('button','row-b'); b.type='button'; b.setAttribute('aria-expanded','false');
+    var li=el('li','row'+(isDone(c)?' done':'')), b=el('button','row-b'); b.type='button'; b.setAttribute('aria-expanded','false');
     var who=el('div','who'); who.appendChild(el('strong',null,c.contactName||c.contactEmail||'Contact'));
+    if(isDone(c)) who.appendChild(chip('done','✓ Traité'));
+    if(c._camp) who.appendChild(chip('cmp',c._camp));
     who.appendChild(c.lastRepliedChannel==='linkedin'?chip('li','LinkedIn'):chip('em','Email'));
     who.appendChild(c.isYourTurn?chip('todo','C\'est à vous'):chip('done','Répondu'));
     if(c.contactEmail) who.appendChild(el('span','muted',c.contactEmail));
     b.appendChild(who); b.appendChild(el('div','when',fmt(c.lastRepliedAt)));
     var pv=(c.lastRepliedSubject? c.lastRepliedSubject+' · ':'')+(c.lastRepliedMessagePreview||'').replace(/\s+/g,' ');
     b.appendChild(el('div','prev',pv));
+    var tn=treat[tkey(c)]; if(tn && tn.note) b.appendChild(el('div','sum','📝 '+tn.note));
     var lb=labelOf(c);
     if(lb){ var L=LABELS[lb.label]||LABELS.neutre; who.appendChild(chip(L.cls,L.txt)); if(lb.resume) b.appendChild(el('div','sum',lb.resume)); }
     else if(classifying) who.appendChild(chip('l-pending','Analyse…'));
@@ -274,6 +328,7 @@ function renderLem(){
     li.appendChild(b); li.appendChild(th); list.appendChild(li);
   });
 }
+function updateOpenCount(){ var t=document.querySelector('#s-lem .tab[data-f="open"]'); if(t) t.textContent='Non traitées ('+convs.filter(function(c){return !isDone(c);}).length+')'; }
 function loadThread(c,th){
   th.textContent=''; th.appendChild(el('div','muted','Chargement du fil…'));
   call(LEM,'get_inbox_conversation',{contactId:c.contactId,limit:10,markAsRead:false},false).then(function(p){
@@ -282,6 +337,13 @@ function loadThread(c,th){
     var lu=safeUrl(c.contactLinkedinUrl); if(lu){ var a=el('a',null,'Profil LinkedIn'); a.href=lu; a.target='_blank'; a.rel='noopener'; links.appendChild(a); }
     if(c.contactEmail) links.appendChild(el('span','muted',c.contactEmail));
     th.appendChild(links);
+    var tr=el('div','trow'), lab=el('label'), cb=document.createElement('input'); cb.type='checkbox'; cb.checked=isDone(c);
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(' Marquer comme traité'));
+    var nt=document.createElement('input'); nt.type='text'; nt.placeholder='Note (ex. RDV mardi, relancer lundi…)'; nt.setAttribute('aria-label','Note sur cette conversation'); nt.value=(treat[tkey(c)]||{}).note||'';
+    function saveT(){ treat[tkey(c)]={done:cb.checked,at:cb.checked?new Date().toISOString():null,note:nt.value.slice(0,200)}; saveTreat(); }
+    cb.addEventListener('change',function(){ saveT(); if(th.parentNode) th.parentNode.classList.toggle('done',cb.checked); updateOpenCount(); });
+    nt.addEventListener('change',saveT);
+    tr.appendChild(lab); tr.appendChild(nt); th.appendChild(tr);
     var acts=((p&&p.activities)||[]).slice().reverse();
     if(!acts.length) th.appendChild(el('div','muted','Aucun message dans ce fil.'));
     acts.forEach(function(a){
@@ -298,6 +360,7 @@ function loadThread(c,th){
       th.appendChild(m);
     });
     c._acts=(p&&p.activities)||[];
+    var withCamp=c._acts.find(function(a){return a.campaignId&&campNames[a.campaignId];}); if(withCamp) c._camp=campNames[withCamp.campaignId];
     if(sample && acts.length){
       var camps={}; acts.forEach(function(a){ if(a.campaignId) camps[campNames[a.campaignId]||a.campaignId]=1; });
       th.insertBefore(assistBox({
@@ -325,13 +388,14 @@ function isInbound(a){ return /Replied|Received|Answered/i.test(a.type||''); }
 function clip(s,n){ s=String(s||'').replace(/\s+/g,' ').trim(); return s.length>n? s.slice(0,n)+'…' : s; }
 function classify(){
   if(!sample || classifying) return Promise.resolve();
-  var todo=convs.filter(function(c){ return !labelOf(c); }).slice(0,25);
+  var todo=convs.filter(function(c){ return !labelOf(c); }).slice(0,40);
   if(!todo.length) return Promise.resolve();
   classifying=true; renderLem();
   var q=todo.slice(), items=[];
   function worker(){ var c=q.shift(); if(!c) return Promise.resolve();
     return call(LEM,'get_inbox_conversation',{contactId:c.contactId,limit:6,markAsRead:false},false).then(function(p){
       var acts=(p&&p.activities)||[]; c._acts=acts;
+      var wc=acts.find(function(a){return a.campaignId&&campNames[a.campaignId];}); if(wc) c._camp=campNames[wc.campaignId];
       var lastIn=acts.find(isInbound), lastOut=acts.find(function(a){return !isInbound(a);});
       items.push({id:lkey(c),nom:c.contactName||'',canal:c.lastRepliedChannel||'',
         reponse_du_lead:clip(lastIn?lastIn.message:c.lastRepliedMessagePreview,900),
@@ -435,14 +499,18 @@ function draftBox(c){
 
 /* ---------- Stats par campagne ---------- */
 function loadCamp(ids,fresh){
-  var box=$('camp-bars'); box.textContent='';
-  if(!ids.length){ box.appendChild(el('div','muted','Aucune campagne dans le dossier.')); return Promise.resolve(); }
-  return call(LEM,'get_campaigns_stats',{campaignIds:ids,startDate:ymd(since(),'-'),endDate:ymd(new Date(),'-'),timezone:'Europe/Paris'},fresh).then(function(p){
-    var rows=((p&&p.campaigns)||[]).map(function(c){ var L=c.leadMetrics||{}; return {n:campNames[c.campaignId]||c.campaignId,v:L.answered||0}; })
-      .filter(function(r){return r.v>0;}).sort(function(a,b){return b.v-a.v;});
-    if(!rows.length){ box.appendChild(el('div','muted','Aucune réponse enregistrée sur la période.')); return; }
-    var max=rows[0].v;
-    rows.forEach(function(r){ var b=el('div','bar'); b.appendChild(el('div','n',r.n)); var t=el('div','t'), i=el('i'); i.style.width=Math.max(4,r.v/max*100)+'%'; t.appendChild(i); b.appendChild(t); b.appendChild(el('div','v',String(r.v))); box.appendChild(b); });
+  var tb=$('camp-table').querySelector('tbody'); tb.textContent=''; var al=$('health-alert'); al.hidden=true;
+  if(!ids.length){ var r0=el('tr'), td0=el('td','', 'Aucune campagne dans les dossiers choisis.'); td0.colSpan=6; r0.appendChild(td0); tb.appendChild(r0); return Promise.resolve(); }
+  var chunks=[]; for(var i=0;i<ids.length;i+=100) chunks.push(ids.slice(i,i+100));
+  return Promise.all(chunks.map(function(ch){ return call(LEM,'get_campaigns_stats',{campaignIds:ch,channels:['email']},fresh); })).then(function(ps){
+    var rows=[]; ps.forEach(function(p){ ((p&&p.campaigns)||[]).forEach(function(c){ var L=c.leadMetrics||{}, M=c.messageMetrics||{};
+      rows.push({n:campNames[c.campaignId]||c.campaignId,f:campFolder[c.campaignId]||'',leads:L.total||0,sent:M.sent||0,bp:M.bouncedPercentage||0,op:M.openedPercentage||0,rep:L.answered||0}); }); });
+    rows=rows.filter(function(r){return r.sent>0||r.leads>0;}).sort(function(a,b){ return (b.sent>=10&&b.bp>5?1:0)-(a.sent>=10&&a.bp>5?1:0) || b.rep-a.rep || b.sent-a.sent; });
+    var danger=rows.filter(function(r){return r.sent>=10&&r.bp>5;});
+    if(danger.length){ al.textContent='⚠ '+danger.length+' campagne(s) au-dessus de 5 % de rebonds : '+danger.slice(0,4).map(function(r){return r.n+' ('+r.bp+' %)';}).join(', ')+(danger.length>4?'…':'')+'. Mettez-les en pause et ne gardez que les emails vérifiés « livrables ».'; al.hidden=false; }
+    rows.forEach(function(r){ var tr=el('tr'); var t1=el('td'); t1.appendChild(el('div',null,r.n)); if(r.f) t1.appendChild(el('div','muted',r.f)); tr.appendChild(t1);
+      tr.appendChild(el('td',null,r.leads.toLocaleString('fr-FR'))); tr.appendChild(el('td',null,String(r.sent)));
+      tr.appendChild(el('td',(r.sent>=10&&r.bp>5)?'bad':'',r.bp+' %')); tr.appendChild(el('td',null,r.op+' %')); tr.appendChild(el('td',null,String(r.rep))); tb.appendChild(tr); });
   });
 }
 
@@ -549,6 +617,13 @@ function setPeriod(d){
   [].forEach.call(document.querySelectorAll('#period button'),function(b){ b.setAttribute('aria-pressed',+b.dataset.d===d?'true':'false'); });
 }
 setPeriod(days);
+(function(){ var box=$('sources'); SOURCES.forEach(function(x){ var b=el('button','src',x.label); b.type='button'; b.setAttribute('aria-pressed',selected[x.id]?'true':'false');
+  b.addEventListener('click',function(){ selected[x.id]=!selected[x.id]; b.setAttribute('aria-pressed',selected[x.id]?'true':'false'); try{localStorage.setItem('reponses-wlfg:sources',JSON.stringify(selected));}catch(e){} refresh(false); });
+  box.appendChild(b); }); })();
+var qt=null; $('q').addEventListener('input',function(e){ clearTimeout(qt); qt=setTimeout(function(){ query=e.target.value.trim().toLowerCase(); renderLem(); },150); });
+var autoTimer=null; function setAuto(on){ clearInterval(autoTimer); autoTimer=null; if(on) autoTimer=setInterval(function(){ if(!document.hidden) refresh(false); },300000); try{localStorage.setItem('reponses-wlfg:auto',on?'1':'0');}catch(e){} }
+try{ if(localStorage.getItem('reponses-wlfg:auto')==='1'){ $('autoref').checked=true; setAuto(true); } }catch(e){}
+$('autoref').addEventListener('change',function(e){ setAuto(e.target.checked); });
 document.getElementById('period').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; setPeriod(+b.dataset.d); refresh(false); });
 document.querySelector('#s-lem .tabs').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; filter=b.dataset.f;
   [].forEach.call(document.querySelectorAll('#s-lem .tab'),function(t){ t.setAttribute('aria-pressed',t===b?'true':'false'); }); renderLem(); });
