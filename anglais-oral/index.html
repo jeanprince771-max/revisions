@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Speak Up · English conversation trainer</title>
+<style>
+/* =========================================================
+   1. THEME & BASE
+   ========================================================= */
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --ink:#1b1f24; --mute:#667085; --line:#e3e6ea;
+  --me:#2563eb; --me-ink:#fff; --ai:#ffffff; --ai-ink:#1b1f24;
+  --accent:#2563eb; --ok:#16a34a; --warn:#b45309; --warn-bg:#fff7e6; --err:#b91c1c; --err-bg:#fdecec;
+  --listen:#dc2626; --think:#7c3aed; --speak:#059669;
+  --radius:16px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0f1115;--panel:#181b21;--ink:#e8eaed;--mute:#9aa3af;--line:#2a2f37;--ai:#20242c;--ai-ink:#e8eaed;--warn-bg:#2b2210;--err-bg:#2c1414;--shadow:none}
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+.app{display:grid;grid-template-rows:auto 1fr auto;height:100%;max-width:1280px;margin:0 auto}
+
+/* =========================================================
+   2. HEADER
+   ========================================================= */
+header{display:flex;align-items:center;gap:10px;padding:10px max(16px,env(safe-area-inset-left));background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:700;font-size:18px;margin-right:auto;display:flex;align-items:center;gap:8px}
+.topic-chip{font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--mute);max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbtn{background:transparent;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;white-space:nowrap}
+.hbtn:hover{background:var(--bg)}
+.hbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.hbtn.danger{color:var(--err)}
+
+/* =========================================================
+   3. MAIN: CHAT + COACH PANEL
+   ========================================================= */
+main{display:grid;grid-template-columns:1fr 320px;min-height:0}
+main.coach-collapsed{grid-template-columns:1fr 44px}
+.chat{overflow-y:auto;padding:18px max(16px,3vw);display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.banner{border-radius:12px;padding:10px 14px;font-size:14px}
+.banner.warn{background:var(--warn-bg);color:var(--warn)}
+.banner.err{background:var(--err-bg);color:var(--err)}
+.msg{max-width:min(78%,620px);padding:10px 14px;border-radius:var(--radius);box-shadow:var(--shadow);white-space:pre-wrap;word-wrap:break-word;position:relative}
+.msg.ai{align-self:flex-start;background:var(--ai);color:var(--ai-ink);border-bottom-left-radius:4px}
+.msg.me{align-self:flex-end;background:var(--me);color:var(--me-ink);border-bottom-right-radius:4px}
+.msg.me.live{opacity:.65;font-style:italic}
+.msg.sys{align-self:center;background:transparent;box-shadow:none;color:var(--mute);font-size:13px;padding:2px}
+.msg.help{align-self:center;max-width:min(92%,620px);background:var(--warn-bg);color:var(--ink);border:1px solid var(--line);box-shadow:none;white-space:normal}
+.msg.help h4{margin:0 0 6px;font-size:14px}
+.msg.help ul{margin:0;padding-left:18px}
+.msg .tools{display:flex;gap:6px;margin-top:6px}
+.msg .tools button{border:0;background:var(--bg);border-radius:8px;padding:2px 8px;font-size:12px;color:var(--mute)}
+.msg.masked .txt{filter:blur(6px);user-select:none;pointer-events:none}
+.w{border-radius:4px;cursor:pointer}
+.w:hover{background:rgba(37,99,235,.14)}
+.typing::after{content:"▍";animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+.coach{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.coach-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
+.coach-head button{border:0;background:transparent;font-size:18px;line-height:1;padding:4px 8px;border-radius:8px}
+.coach-body{overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px;font-size:14px}
+main.coach-collapsed .coach-body,main.coach-collapsed .coach-title{display:none}
+.fb{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.fb .said{color:var(--mute);font-size:12.5px;margin-bottom:4px}
+.fb .corr{margin:4px 0}
+.fb .corr s{color:var(--err)}
+.fb .corr b{color:var(--ok)}
+.fb .ex{font-size:12.5px;color:var(--mute)}
+.fb .better{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+.fb .better em{font-style:normal;color:var(--accent);font-weight:600;font-size:12px;display:block}
+.empty{color:var(--mute);font-size:13px}
+
+/* =========================================================
+   4. DOCK: STARTERS, INPUT, BIG MIC
+   ========================================================= */
+.dock{background:var(--panel);border-top:1px solid var(--line);padding:8px max(16px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom))}
+.starters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.starters button{border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:99px;padding:4px 12px;font-size:14px}
+.live-tr{min-height:22px;color:var(--mute);font-style:italic;text-align:center;font-size:15px;margin-bottom:4px}
+.row{display:flex;align-items:center;gap:8px}
+.textin{flex:1;display:flex;gap:6px}
+.textin input{flex:1;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--bg);font-size:16px}
+.send{border:0;background:var(--accent);color:#fff;border-radius:12px;padding:0 14px}
+.controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-top:8px}
+.side{display:flex;gap:6px;flex-wrap:wrap}
+.side.left{justify-content:flex-end}
+.tbtn{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:7px 10px;font-size:13.5px;white-space:nowrap}
+.tbtn[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tbtn small{display:block;font-size:10.5px;color:var(--mute)}
+.tbtn[aria-pressed="true"] small{color:#dbeafe}
+.mic{width:84px;height:84px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:34px;display:grid;place-items:center;box-shadow:0 4px 14px rgba(37,99,235,.35);touch-action:none;user-select:none;-webkit-user-select:none;position:relative;transition:background .2s,transform .1s}
+.mic:active{transform:scale(.96)}
+.mic[data-state="listening"]{background:var(--listen);box-shadow:0 0 0 0 rgba(220,38,38,.5);animation:pulse 1.2s infinite}
+.mic[data-state="thinking"]{background:var(--think)}
+.mic[data-state="speaking"]{background:var(--speak)}
+.mic[disabled]{opacity:.5;cursor:not-allowed}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(220,38,38,.5)}100%{box-shadow:0 0 0 22px rgba(220,38,38,0)}}
+.mic-label{text-align:center;font-size:12.5px;color:var(--mute);margin-top:4px;min-height:18px}
+
+/* =========================================================
+   5. MODALS & VIEWS (settings, topics, notebook, history, summary, quick fire)
+   ========================================================= */
+.overlay{position:fixed;inset:0;background:rgba(15,17,21,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.modal{background:var(--panel);border-radius:18px;width:min(720px,100%);max-height:calc(100% - 20px);overflow-y:auto;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.modal h2{margin:0 0 4px;font-size:22px}
+.modal .fr{color:var(--mute);font-size:13.5px;margin:0 0 14px}
+.modal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:4px;margin:12px 0}
+.field label{font-weight:600;font-size:14px}
+.field .hint{font-size:12.5px;color:var(--mute)}
+.field input,.field select,.field textarea{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);font-size:16px}
+.field input[type=range]{padding:0;accent-color:var(--accent)}
+.topics{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.tcard{border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;background:var(--panel);display:flex;flex-direction:column;gap:4px}
+.tcard:hover{border-color:var(--accent)}
+.tcard .ic{font-size:22px}
+.tcard b{font-size:15px}
+.tcard span{font-size:12.5px;color:var(--mute)}
+.vlist{display:flex;flex-direction:column;gap:8px}
+.vitem{border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:grid;grid-template-columns:1fr auto;gap:4px 10px}
+.vitem .term{font-weight:700}
+.vitem .tr{color:var(--accent)}
+.vitem .exs{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.vitem button{border:0;background:transparent;color:var(--mute)}
+.flash{border:1px solid var(--line);border-radius:18px;min-height:220px;display:grid;place-items:center;text-align:center;padding:20px;cursor:pointer;background:var(--bg)}
+.flash .big{font-size:28px;font-weight:700}
+.flash .sm{color:var(--mute);font-size:14px;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.stat{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.stat b{display:block;font-size:24px}
+.stat span{font-size:12.5px;color:var(--mute)}
+.sum h3{font-size:16px;margin:14px 0 6px}
+.sum ol,.sum ul{margin:0;padding-left:20px}
+.sum li{margin:4px 0}
+.qf-q{font-size:clamp(22px,4vw,30px);font-weight:700;text-align:center;margin:20px 0 10px;min-height:2.4em}
+.qf-count{font-size:56px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.qf-count.go{color:var(--ok);font-size:28px}
+.qf-count.miss{color:var(--err);font-size:28px}
+.qf-ans{text-align:center;color:var(--mute);font-style:italic;min-height:24px}
+.qf-bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0}
+.qf-bar div{height:100%;background:var(--accent);transition:width .1s linear}
+.popover{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;display:flex;gap:6px;align-items:center;font-size:14px}
+.popover b{padding:0 6px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.popover button{border:0;background:var(--accent);color:#fff;border-radius:8px;padding:5px 10px}
+.toast{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);background:#1b1f24;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;z-index:40;max-width:90%}
+
+/* =========================================================
+   6. RESPONSIVE (phone: coach panel goes under the chat)
+   ========================================================= */
+@media (max-width:820px){
+  main,main.coach-collapsed{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .coach{border-left:0;border-top:1px solid var(--line);max-height:38vh}
+  main.coach-collapsed .coach{max-height:44px}
+  .msg{max-width:88%}
+  .brand small{display:none}
+  .controls{grid-template-columns:1fr auto 1fr;gap:6px}
+  .mic{width:72px;height:72px;font-size:28px}
+  .tbtn{padding:6px 8px;font-size:12.5px}
+  .hbtn{padding:5px 8px;font-size:13px}
+}
+@media (max-width:600px){
+  header{gap:6px;padding-block:8px}
+  .brand{font-size:16px}
+  .topic-chip{display:none}
+  .hbtn{padding:4px 7px;font-size:12.5px}
+  .coach{max-height:30vh}
+  .tbtn small{display:none}
+  .tbtn{padding:6px 7px;font-size:12px}
+  .side{flex-direction:column;align-items:stretch}
+  .mic{width:66px;height:66px;font-size:26px}
+  .mic-label{font-size:11px}
+  .toast{top:70px;bottom:auto}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===================== HEADER ===================== -->
+  <header>
+    <div class="brand">🗣️ Speak Up <small style="font-weight:400;color:var(--mute);font-size:13px">English conversation trainer</small></div>
+    <span class="topic-chip" id="topicChip">No topic yet</span>
+    <button class="hbtn" id="btnTopic" title="Choisir un autre sujet">Change topic</button>
+    <button class="hbtn" id="btnNotebook" title="Carnet de vocabulaire">📒 Notebook</button>
+    <button class="hbtn" id="btnHistory" title="Historique des sessions">History</button>
+    <button class="hbtn" id="btnSettings" title="Réglages">⚙️</button>
+    <button class="hbtn danger" id="btnEnd" title="Terminer et voir le bilan">End session</button>
+  </header>
+
+  <!-- ===================== MAIN ===================== -->
+  <main id="main">
+    <section class="chat" id="chat" aria-live="polite"></section>
+    <aside class="coach" id="coach">
+      <div class="coach-head"><span class="coach-title">Coach <span style="font-weight:400;color:var(--mute)">· corrections</span></span><button id="btnCoach" title="Replier / déplier">⇥</button></div>
+      <div class="coach-body" id="coachBody"><p class="empty">Corrections of your last sentence will appear here. <br><i>Les corrections de ta dernière phrase s'afficheront ici, sans couper la conversation.</i></p></div>
+    </aside>
+  </main>
+
+  <!-- ===================== DOCK ===================== -->
+  <div class="dock">
+    <div class="starters" id="starters"></div>
+    <div class="live-tr" id="liveTr"></div>
+    <form class="row" id="typeForm" autocomplete="off">
+      <div class="textin"><input id="typeInput" placeholder="Type your answer… (ou parle avec le micro)" aria-label="Type your message"><button class="send" type="submit">Send</button></div>
+    </form>
+    <div class="controls">
+      <div class="side left">
+        <button class="tbtn" id="btnStuck" title="Trois débuts de phrase">I'm stuck<small>débloque-moi</small></button>
+        <button class="tbtn" id="btnHowSay" title="Dis un mot en français">Comment on dit… ?<small>FR → EN</small></button>
+        <button class="tbtn" id="btnQuick" title="Questions rapides chronométrées">⚡ Quick fire<small>réflexes</small></button>
+      </div>
+      <div>
+        <button class="mic" id="mic" data-state="idle" aria-label="Microphone">🎤</button>
+        <div class="mic-label" id="micLabel">Hold to talk (or Space)</div>
+      </div>
+      <div class="side">
+        <button class="tbtn" id="btnMode" aria-pressed="false" title="Push-to-talk ou mains libres">Hands-free<small>mains libres</small></button>
+        <button class="tbtn" id="btnListening" aria-pressed="false" title="Masquer le texte de l'IA">🎧 Listening<small>écoute seule</small></button>
+        <button class="tbtn" id="btnReplay" title="Réécouter la dernière réplique">🔁 Replay<small>réécouter</small></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODALS ===================== -->
+<div class="overlay hidden" id="ovKey"><div class="modal">
+  <h2>Welcome 👋 Your Anthropic API key</h2>
+  <p class="fr">Colle ta clé API Anthropic (elle commence par <code>sk-ant-</code>). Elle reste uniquement dans ce navigateur (localStorage). Ne mets jamais cette page en ligne avec ta clé dedans.</p>
+  <div class="field"><label for="keyInput">API key</label><input id="keyInput" type="password" placeholder="sk-ant-..." autocomplete="off"><span class="hint">Obtenir une clé : console.anthropic.com → API Keys → Create Key.</span></div>
+  <p class="banner err hidden" id="keyErr"></p>
+  <div class="actions"><button class="hbtn primary" id="keySave">Save & start</button></div>
+</div></div>
+
+<div class="overlay hidden" id="ovSettings"><div class="modal">
+  <h2>Settings</h2><p class="fr">Réglages enregistrés dans ce navigateur.</p>
+  <div class="field"><label>API key</label><div class="row"><input id="setKey" type="password" style="flex:1" autocomplete="off"><button class="hbtn" id="setKeyShow" type="button">Show</button></div><span class="hint">Changer la clé : colle la nouvelle et clique sur Save.</span></div>
+  <div class="field"><label for="setModel">Model</label><select id="setModel"><option value="claude-haiku-5-5">Claude Haiku 5.5 — fast (recommended)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 — richer, slower</option></select></div>
+  <div class="field"><label for="setLevel">Your level</label><select id="setLevel"><option value="B1">B1 — intermediate</option><option value="B2">B2 — upper intermediate</option><option value="C1">C1 — advanced</option></select></div>
+  <div class="field"><label for="setVoice">AI voice</label><select id="setVoice"></select><span class="hint">Voix anglaises (US / UK) installées sur ton ordinateur. Les voix « Google » de Chrome sont les plus naturelles.</span></div>
+  <div class="field"><label for="setRate">Speech speed: <span id="rateVal">1.0</span></label><input id="setRate" type="range" min="0.7" max="1.2" step="0.05"></div>
+  <div class="field"><label for="setSilence">Hands-free: send after silence of <span id="silVal">1.5</span> s</label><input id="setSilence" type="range" min="0.8" max="4" step="0.1"><span class="hint">Délai de silence avant l'envoi automatique en mode mains libres.</span></div>
+  <div class="field"><label for="setCount">Quick fire countdown: <span id="cntVal">5</span> s</label><input id="setCount" type="range" min="3" max="10" step="1"></div>
+  <div class="actions"><button class="hbtn" id="setTest" type="button">🔊 Test voice</button><button class="hbtn" id="setCancel" type="button">Cancel</button><button class="hbtn primary" id="setSave" type="button">Save</button></div>
+</div></div>
+
+<div class="overlay hidden" id="ovTopics"><div class="modal">
+  <h2>What do you want to talk about?</h2><p class="fr">Choisis un sujet, ou tire au hasard.</p>
+  <div class="topics" id="topicGrid"></div>
+  <div class="field hidden" id="rpBox"><label for="rpInput">Describe the situation (role-play)</label><textarea id="rpInput" rows="3" placeholder="Ex. : I'm at a car rental desk in Dublin and my reservation is lost…"></textarea><span class="hint">Décris la situation en anglais ou en français : qui tu es, qui joue l'IA, où vous êtes.</span>
+    <div class="actions"><button class="hbtn primary" id="rpStart" type="button">Start role-play</button></div></div>
+  <div class="actions"><button class="hbtn" id="topicRandom" type="button">🎲 Random topic</button><button class="hbtn" id="topicClose" type="button">Close</button></div>
+</div></div>
+
+<div class="overlay hidden" id="ovHowSay"><div class="modal">
+  <h2>Comment on dit… ?</h2><p class="fr">Tape ou dis le mot / la phrase en français. L'IA te propose 2 ou 3 façons naturelles de le dire, puis la conversation reprend.</p>
+  <div class="field"><div class="row"><input id="hsInput" style="flex:1;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)" placeholder="ex. : « placement à long terme », « j'ai du mal à »…"><button class="hbtn" id="hsMic" type="button" title="Dicter en français">🎤 FR</button></div></div>
+  <div class="actions"><button class="hbtn" id="hsCancel" type="button">Cancel</button><button class="hbtn primary" id="hsGo" type="button">Show me</button></div>
+</div></div>
+
+<div class="overlay hidden" id="ovNotebook"><div class="modal">
+  <h2>📒 Vocabulary notebook</h2><p class="fr">Clique sur n'importe quel mot d'une réplique de l'IA ou du coach (ou sélectionne une expression) pour l'ajouter ici.</p>
+  <div id="nbList"></div>
+  <div id="nbFlash" class="hidden"></div>
+  <div class="actions"><button class="hbtn primary" id="nbReview" type="button">Flashcards review</button><button class="hbtn" id="nbClose" type="button">Close</button></div>
+</div></div>
+
+<div class="overlay hidden" id="ovHistory"><div class="modal">
+  <h2>Session history</h2><p class="fr">Tes bilans précédents.</p>
+  <div id="histList"></div>
+  <div class="actions"><button class="hbtn" id="histClose" type="button">Close</button></div>
+</div></div>
+
+<div class="overlay hidden" id="ovSummary"><div class="modal sum" id="sumBody"></div></div>
+
+<div class="overlay hidden" id="ovQuick"><div class="modal">
+  <h2>⚡ Quick fire</h2><p class="fr" id="qfIntro">Réponds dès que la question est posée : commence à parler avant la fin du compte à rebours. Pas de traduction dans ta tête, une réponse simple suffit.</p>
+  <div id="qfStage">
+    <div class="qf-bar"><div id="qfProg" style="width:0%"></div></div>
+    <div class="qf-q" id="qfQ">Getting questions ready…</div>
+    <div class="qf-count" id="qfCount"></div>
+    <div class="qf-ans" id="qfAns"></div>
+    <form class="row" id="qfForm" autocomplete="off" style="margin-top:10px"><div class="textin"><input id="qfInput" placeholder="…or type your answer" aria-label="Type your answer"><button class="send" type="submit">Send</button></div></form>
+  </div>
+  <div id="qfResult" class="hidden sum"></div>
+  <div class="actions"><button class="hbtn" id="qfSkip" type="button">Skip</button><button class="hbtn" id="qfStop" type="button">Stop</button></div>
+</div></div>
+
+<script>
+/* =========================================================
+   1. CONSTANTS, STORAGE, SETTINGS
+   ========================================================= */
+const API_URL = "https://api.anthropic.com/v1/messages";
+const LS = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const DEFAULTS = { model: "claude-haiku-5-5", level: "B1", voice: "", rate: 1.0, silence: 1.5, countdown: 5, handsFree: false, listening: false, coachCollapsed: false };
+const S = { ...DEFAULTS, ...LS.get("su.settings", {}) };
+let apiKey = LS.get("su.key", "");
+const saveSettings = () => LS.set("su.settings", S);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+/* =========================================================
+   2. TOPICS
+   ========================================================= */
+const TOPICS = [
+  { id:"small", ic:"☕", name:"Small talk & daily life", fr:"Vie quotidienne, week-end, habitudes",
+    brief:"Casual small talk about everyday life: their day, weekend, food, hobbies, sport, plans, city life." },
+  { id:"interview", ic:"💼", name:"Job interview — banking", fr:"Entretien : banque / gestion de patrimoine",
+    brief:"Role-play: you are a friendly but realistic interviewer at a private bank in London hiring a junior wealth management analyst / private banker. Ask real interview questions one at a time (background, why wealth management, motivation, strengths and weaknesses, a client situation, market questions, teamwork). React like a real interviewer, with short follow-ups." },
+  { id:"client", ic:"🤝", name:"Client meeting", fr:"Expliquer un placement, une assurance-vie",
+    brief:"Role-play: you are a client (a 48-year-old English-speaking engineer living in France, two kids, some savings) meeting the learner, who is your wealth adviser. Ask what a client would ask about life insurance (assurance-vie), investment funds, risk, fees, taxes, liquidity, retirement and passing money to the kids. Make them explain clearly and simply; ask them to rephrase jargon." },
+  { id:"travel", ic:"✈️", name:"Travel & culture", fr:"France, Gabon, Afrique, voyages",
+    brief:"Travel and culture: France, Gabon and Africa (food, music, cities, traditions, nature, languages), places they have visited or dream of, cultural differences, living abroad." },
+  { id:"eco", ic:"📈", name:"Economic news", fr:"Actualité économique et marchés",
+    brief:"Economic and financial news in general terms: interest rates, inflation, markets, central banks, jobs, tech and AI in finance, housing, personal finance. Do not state precise recent figures as facts; ask for their views." },
+  { id:"manga", ic:"📺", name:"Manga & series", fr:"Mangas, animés, séries",
+    brief:"Manga, anime and TV series: what they watch, favourite characters and arcs, recommendations, why stories work, bingeing habits." },
+  { id:"philo", ic:"🤔", name:"Philosophy & big questions", fr:"Grandes questions, sens de la vie",
+    brief:"Big questions: happiness, money and meaning, freedom, success, ethics in finance, technology and humanity, what makes a good life. Keep it concrete with examples." },
+  { id:"debate", ic:"⚔️", name:"Debate", fr:"L'IA défend une position, tu la contredis",
+    brief:"Debate: at the start, pick ONE clear, debatable position the learner can relate to (for example 'Cash will disappear within ten years', 'Remote work is bad for young professionals', 'Bankers should not earn bonuses', 'Everyone should invest in crypto'). Announce it and defend it firmly but kindly, with one argument at a time. Push back on their arguments and ask them to justify, so that they have to contradict you." },
+  { id:"roleplay", ic:"🎭", name:"Free role-play", fr:"Tu décris la situation", brief:"" }
+];
+let topic = null;
+
+/* =========================================================
+   3. CONVERSATION STATE & SESSION STATS
+   ========================================================= */
+let history = [];            // API messages: {role, content}
+let lastReply = "";
+let busy = false;            // waiting for the AI
+let session = newSession();
+function newSession(){ return { start: Date.now(), speakMs: 0, userTurns: [], feedback: [], aiReplies: [], topics: [] }; }
+
+/* =========================================================
+   4. SYSTEM PROMPTS & JSON SCHEMAS
+   ========================================================= */
+function levelGuide(l){
+  return { B1:"B1 (intermediate): everyday vocabulary, short clear sentences, common phrasal verbs (find out, end up, get along, figure out), a few very common idioms.",
+           B2:"B2 (upper intermediate): natural everyday English with frequent phrasal verbs and common idioms, some richer vocabulary, normal native rhythm.",
+           C1:"C1 (advanced): fully natural English, idioms, nuance, some slang, as you would speak to a fluent colleague." }[l];
+}
+function convSystem(){
+  return `You are Alex, a warm, curious native English speaker having a SPOKEN conversation with a French-speaking learner of English. You are a conversation partner, not a teacher.
+
+About the learner: 27 years old, French speaker, Master's student in finance (wealth management, banking). Understands English but lacks automatic reflexes when speaking: builds sentences slowly and sometimes can't find a word. Level: ${levelGuide(S.level)}
+The goal: train their listening (natural spoken English) and their ability to answer quickly and spontaneously, without aiming for perfection.
+
+Topic / situation: ${topic.brief}
+
+How you speak (field "reply", read aloud by text-to-speech):
+- 2 to 4 short sentences, like real speech. Contractions, fillers kept light ("Oh nice", "Honestly", "I mean"), phrasal verbs and everyday expressions suited to their level.
+- First react to what they actually said: pick up a detail, share a short opinion or a quick personal touch. Then almost always end with ONE open question (not yes/no) that makes them talk.
+- If their answer is very short or vague (a few words), nudge them to say more: "Why do you think so?", "Tell me more about that", "What happened next?", "How come?".
+- NEVER correct them, never mention mistakes or grammar, never say what they "meant" in the reply. Keep the flow going.
+- No lists, no markdown, no emojis, no stage directions: plain spoken sentences only.
+- If they write in French, answer in simple English and gently encourage them to try in English.
+- Their messages come from speech recognition: ignore missing punctuation and obvious transcription glitches.
+
+Coaching (fields "feedback" and "better_version"; shown silently in a side panel, never spoken):
+- Only look at the learner's LAST message.
+- "feedback": at most 2 corrections, the most useful ones (grammar errors, wrong word, French calques/false friends, unnatural phrasing). Each item: "original" = their exact words, "correction" = corrected words, "explication" = a very short explanation IN FRENCH (max 15 words). Ignore capitalisation, punctuation and speech-recognition glitches. Empty array if nothing important.
+- "better_version": their whole last message as a native speaker would naturally say it, same meaning and register. Empty string if there is no learner message yet.
+
+Answer with ONE JSON object only, exactly: {"reply": string, "feedback": [{"original": string, "correction": string, "explication": string}], "better_version": string}. No text before or after it.`;
+}
+const SCHEMA_CONV = { type:"object", additionalProperties:false, required:["reply","feedback","better_version"], properties:{
+  reply:{ type:"string" },
+  feedback:{ type:"array", items:{ type:"object", additionalProperties:false, required:["original","correction","explication"], properties:{ original:{type:"string"}, correction:{type:"string"}, explication:{type:"string"} } } },
+  better_version:{ type:"string" } } };
+const SCHEMA_STARTERS = { type:"object", additionalProperties:false, required:["starters"], properties:{ starters:{ type:"array", items:{type:"string"} } } };
+const SCHEMA_HOWSAY = { type:"object", additionalProperties:false, required:["options"], properties:{ options:{ type:"array", items:{ type:"object", additionalProperties:false, required:["en","note"], properties:{ en:{type:"string"}, note:{type:"string"} } } } } };
+const SCHEMA_VOCAB = { type:"object", additionalProperties:false, required:["translation","note"], properties:{ translation:{type:"string"}, note:{type:"string"} } };
+const SCHEMA_QUESTIONS = { type:"object", additionalProperties:false, required:["questions"], properties:{ questions:{ type:"array", items:{type:"string"} } } };
+const SCHEMA_QF_REVIEW = { type:"object", additionalProperties:false, required:["items","tip"], properties:{ items:{ type:"array", items:{ type:"object", additionalProperties:false, required:["better"], properties:{ better:{type:"string"} } } }, tip:{type:"string"} } };
+const SCHEMA_SUMMARY = { type:"object", additionalProperties:false, required:["top_errors","expressions","advice"], properties:{
+  top_errors:{ type:"array", items:{ type:"object", additionalProperties:false, required:["error","fix","explication"], properties:{ error:{type:"string"}, fix:{type:"string"}, explication:{type:"string"} } } },
+  expressions:{ type:"array", items:{ type:"object", additionalProperties:false, required:["en","fr"], properties:{ en:{type:"string"}, fr:{type:"string"} } } },
+  advice:{ type:"string" } } };
+
+/* =========================================================
+   5. ANTHROPIC API (streaming, structured JSON, errors)
+   ========================================================= */
+let structuredOK = LS.get("su.structured", true);   // falls back to prompt-only JSON if the API refuses output_config
+class ApiError extends Error { constructor(msg, kind){ super(msg); this.kind = kind; } }
+
+async function callClaude({ system, messages, schema, maxTokens = 2000, onText }){
+  if (!apiKey) { openKeyModal(); throw new ApiError("Clé API manquante.", "key"); }
+  const body = { model: S.model, max_tokens: maxTokens, system, messages, stream: true };
+  if (structuredOK) body.output_config = { effort: "low", ...(schema ? { format: { type: "json_schema", schema } } : {}) };
+  let res;
+  try {
+    res = await fetch(API_URL, { method: "POST", headers: {
+      "content-type": "application/json", "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(body) });
+  } catch (e) {
+    throw new ApiError("Connexion impossible à l'API Anthropic. Vérifie ta connexion internet (ou un bloqueur de pub / pare-feu).", "network");
+  }
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    let msg = ""; try { msg = JSON.parse(txt).error?.message || ""; } catch {}
+    // If this account/model refuses structured outputs or effort, retry once without them.
+    if (res.status === 400 && structuredOK && /output_config|format|schema|effort/i.test(msg)) {
+      structuredOK = false; LS.set("su.structured", false);
+      return callClaude({ system, messages, schema, maxTokens, onText });
+    }
+    throw apiErrorFrom(res.status, msg);
+  }
+  // Read the Server-Sent Events stream
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = "", text = "", stop = null;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith("data:")) continue;
+      let ev; try { ev = JSON.parse(line.slice(5).trim()); } catch { continue; }
+      if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") { text += ev.delta.text; onText && onText(text); }
+      else if (ev.type === "message_delta") stop = ev.delta?.stop_reason || stop;
+      else if (ev.type === "error") throw apiErrorFrom(ev.error?.type === "overloaded_error" ? 529 : 500, ev.error?.message || "");
+    }
+  }
+  if (stop === "refusal") throw new ApiError("Le modèle a refusé de répondre à ce message. Reformule ou change de sujet.", "refusal");
+  return text;
+}
+function apiErrorFrom(status, msg){
+  if (status === 401) return new ApiError("Clé API invalide. Ouvre les réglages (⚙️) et colle une clé valide.", "key");
+  if (status === 403) return new ApiError("Accès refusé par l'API (clé sans droits sur ce modèle ?). " + msg, "api");
+  if (status === 404) return new ApiError("Modèle introuvable pour ta clé : choisis l'autre modèle dans les réglages.", "api");
+  if (status === 429) return new ApiError("Trop de requêtes ou limite atteinte. Attends un peu puis réessaie.", "rate");
+  if (status === 400 && /credit/i.test(msg)) return new ApiError("Crédit insuffisant sur ton compte Anthropic (console.anthropic.com → Billing).", "api");
+  if (status === 529 || status === 503) return new ApiError("Les serveurs sont surchargés. Réessaie dans quelques secondes.", "api");
+  return new ApiError(`Erreur de l'API (${status}). ${msg}`, "api");
+}
+
+/* Robust JSON parsing: strict, then the outermost {...}, then a field-by-field rescue. */
+function parseJSONLoose(text){
+  const t = (text || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/,"");
+  try { return JSON.parse(t); } catch {}
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch {} }
+  return null;
+}
+/* Extract a (possibly unfinished) string field from streamed JSON, for live display. */
+function partialField(text, key){
+  const m = new RegExp('"' + key + '"\\s*:\\s*"').exec(text);
+  if (!m) return null;
+  let i = m.index + m[0].length, raw = "";
+  for (; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\\") { if (i + 1 >= text.length) break; raw += c + text[i + 1]; i++; continue; }
+    if (c === '"') break;
+    raw += c;
+  }
+  raw = raw.replace(/\\u[0-9a-fA-F]{0,3}$/, "");
+  try { return JSON.parse('"' + raw + '"'); } catch { return raw.replace(/\\n/g, " ").replace(/\\"/g, '"'); }
+}
+function normalizeConv(text){
+  const j = parseJSONLoose(text);
+  if (j && typeof j.reply === "string") {
+    return { reply: j.reply.trim(), feedback: Array.isArray(j.feedback) ? j.feedback.filter(f => f && f.correction).slice(0, 2) : [], better_version: typeof j.better_version === "string" ? j.better_version.trim() : "" };
+  }
+  // Malformed JSON: keep whatever reply we can find, never show raw JSON to the user.
+  const r = partialField(text, "reply");
+  return { reply: (r || text.replace(/[{}"]/g, "").trim() || "Sorry, could you say that again?"), feedback: [], better_version: "" };
+}
+
+/* =========================================================
+   6. CHAT RENDERING (bubbles, clickable words, coach panel)
+   ========================================================= */
+const chat = $("chat");
+function scrollDown(){ chat.scrollTop = chat.scrollHeight; }
+function wordsHTML(text){
+  return esc(text).split(/(\s+)/).map(t => /\S/.test(t) ? `<span class="w">${t}</span>` : t).join("");
+}
+function addBubble(role, text, opts = {}){
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  if (role === "ai") {
+    d.innerHTML = `<div class="txt">${wordsHTML(text)}</div><div class="tools"><button data-act="play" title="Réécouter">🔊</button>${S.listening ? '<button data-act="show">Show text</button>' : ""}</div>`;
+    if (S.listening && !opts.noMask) d.classList.add("masked");
+    d.dataset.text = text;
+  } else d.textContent = text;
+  chat.appendChild(d); scrollDown();
+  return d;
+}
+function setAIBubble(d, text, final){
+  const t = d.querySelector(".txt");
+  if (final) { t.innerHTML = wordsHTML(text); t.classList.remove("typing"); d.dataset.text = text; }
+  else { t.textContent = text; t.classList.add("typing"); }
+  scrollDown();
+}
+function addSys(text, cls = "sys"){ const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = text; chat.appendChild(d); scrollDown(); return d; }
+function showError(msg){ addSys("⚠️ " + esc(msg), "banner err"); }
+
+chat.addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const m = b.closest(".msg");
+  if (b.dataset.act === "play") speak(m.dataset.text);
+  if (b.dataset.act === "show") { m.classList.toggle("masked"); b.textContent = m.classList.contains("masked") ? "Show text" : "Hide text"; }
+});
+
+const coachBody = $("coachBody");
+function addCoach(userText, fb){
+  if (!fb.feedback.length && !fb.better_version) {
+    prependCoach(`<div class="fb"><div class="said">You: “${esc(userText)}”</div><div class="ex">✅ Rien d'important à corriger. Continue !</div></div>`); return;
+  }
+  const items = fb.feedback.map(f => `<div class="corr"><s>${wordsHTML(f.original)}</s> → <b>${wordsHTML(f.correction)}</b><div class="ex">${esc(f.explication)}</div></div>`).join("");
+  const better = fb.better_version ? `<div class="better"><em>A native would say</em>${wordsHTML(fb.better_version)} <button class="hbtn" style="padding:1px 6px;font-size:12px" data-say="${esc(fb.better_version)}">🔊</button></div>` : "";
+  prependCoach(`<div class="fb"><div class="said">You: “${esc(userText)}”</div>${items}${better}</div>`);
+}
+function prependCoach(html){
+  const empty = coachBody.querySelector(".empty"); if (empty) empty.remove();
+  coachBody.insertAdjacentHTML("afterbegin", html);
+  coachBody.scrollTop = 0;
+}
+coachBody.addEventListener("click", e => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, { noMic: true }); });
+$("btnCoach").onclick = () => { S.coachCollapsed = !S.coachCollapsed; saveSettings(); applyCoach(); };
+function applyCoach(){ $("main").classList.toggle("coach-collapsed", S.coachCollapsed); $("btnCoach").textContent = S.coachCollapsed ? "⇤" : "⇥"; }
+
+/* =========================================================
+   7. CONVERSATION FLOW
+   ========================================================= */
+function startTopic(t, customBrief){
+  stopListening(true); stopSpeaking();
+  topic = { ...t, brief: customBrief ? `Role-play chosen by the learner: ${customBrief}. Play the other character(s) naturally and keep the scene moving.` : t.brief };
+  $("topicChip").textContent = `${t.ic} ${t.name}`;
+  session.topics.push(t.name);
+  history = [{ role: "user", content: "(The conversation starts now. Open it naturally in 1 to 3 short sentences for this topic or situation, and ask your first open question. There is no learner message yet: feedback is [] and better_version is \"\".)" }];
+  addSys(`— New topic: <b>${esc(t.name)}</b> —`);
+  closeOverlay("ovTopics");
+  askAI(null);
+}
+
+async function sendUser(text, speakMs = 0){
+  text = (text || "").trim();
+  if (!text) return;
+  if (!topic) { openTopics(); return; }
+  if (busy) return;
+  clearStarters();
+  addBubble("me", text);
+  session.userTurns.push({ text, words: text.split(/\s+/).filter(Boolean).length, speakMs });
+  session.speakMs += speakMs;
+  history.push({ role: "user", content: text });
+  await askAI(text);
+}
+
+async function askAI(userText){
+  busy = true; setMic("thinking");
+  const bubble = addBubble("ai", "", { noMask: true });
+  setAIBubble(bubble, "", false);
+  let raw = "";
+  try {
+    raw = await callClaude({ system: convSystem(), messages: history, schema: SCHEMA_CONV, maxTokens: 2000,
+      onText: t => { if (!S.listening) { const p = partialField(t, "reply"); if (p) setAIBubble(bubble, p, false); } } });
+  } catch (e) {
+    bubble.remove(); busy = false; setMic("idle");
+    if (userText !== null) history.pop();             // let the user resend
+    else history = [];
+    showError(e.message); return;
+  }
+  const out = normalizeConv(raw);
+  history.push({ role: "assistant", content: JSON.stringify(out) });
+  lastReply = out.reply;
+  session.aiReplies.push(out.reply);
+  setAIBubble(bubble, out.reply, true);
+  if (S.listening) { bubble.classList.add("masked"); const tools = bubble.querySelector(".tools"); if (!tools.querySelector('[data-act="show"]')) tools.insertAdjacentHTML("beforeend", '<button data-act="show">Show text</button>'); }
+  if (userText) { addCoach(userText, out); out.feedback.forEach(f => session.feedback.push({ ...f, said: userText })); }
+  busy = false;
+  speak(out.reply);
+}
+
+$("typeForm").addEventListener("submit", e => { e.preventDefault(); const v = $("typeInput").value; $("typeInput").value = ""; sendUser(v, 0); });
+
+/* =========================================================
+   8. TEXT-TO-SPEECH (speechSynthesis)
+   ========================================================= */
+let voices = [];
+function loadVoices(){
+  voices = (speechSynthesis.getVoices() || []).filter(v => /^en[-_](US|GB)/i.test(v.lang));
+  const sel = $("setVoice");
+  sel.innerHTML = voices.length ? voices.map(v => `<option value="${esc(v.name)}">${esc(v.name)} — ${/GB/i.test(v.lang) ? "UK 🇬🇧" : "US 🇺🇸"}</option>`).join("") : `<option value="">Default English voice</option>`;
+  if (!S.voice && voices.length) S.voice = (voices.find(v => /Google US English/i.test(v.name)) || voices.find(v => /en-US/i.test(v.lang)) || voices[0]).name;
+  sel.value = S.voice;
+}
+const hasTTS = "speechSynthesis" in window;
+if (hasTTS) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+let speakingToken = 0;
+function stopSpeaking(){ speakingToken++; if (hasTTS) speechSynthesis.cancel(); }
+function speak(text, { onEnd, noMic, rate } = {}){
+  if (!hasTTS || !text) { onEnd && onEnd(); afterSpeak(noMic); return; }
+  stopListening(true);                        // never listen to ourselves
+  stopSpeaking();
+  const token = speakingToken;
+  // Chrome cuts long utterances: speak sentence by sentence.
+  const parts = text.match(/[^.!?]+[.!?]*["')\]]*\s*/g) || [text];
+  const voice = voices.find(v => v.name === S.voice);
+  setMic("speaking");
+  parts.forEach((p, i) => {
+    const u = new SpeechSynthesisUtterance(p.trim());
+    u.lang = voice ? voice.lang : "en-US"; if (voice) u.voice = voice; u.rate = rate || S.rate;
+    if (i === parts.length - 1) u.onend = u.onerror = () => { if (token !== speakingToken) return; setMic("idle"); onEnd && onEnd(); afterSpeak(noMic); };
+    speechSynthesis.speak(u);
+  });
+}
+function afterSpeak(noMic){ if (!noMic && S.handsFree && topic && !busy && !qf.active) setTimeout(() => startListening(), 250); }
+$("btnReplay").onclick = () => { if (lastReply) speak(lastReply); };
+
+/* =========================================================
+   9. SPEECH RECOGNITION (push-to-talk & hands-free)
+   ========================================================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recState = null;   // recState: {final, interim, firstAt, lastAt, timer, done, mode, lang, cb}
+if (!SR) addSys("🎙️ Ce navigateur ne gère pas la reconnaissance vocale. Utilise <b>Google Chrome</b> ou <b>Microsoft Edge</b> pour parler. Tu peux quand même écrire tes réponses au clavier.", "banner warn");
+
+/* Start listening. opts: {lang, auto (send on silence), onText(live), onSpeechStart(), onDone(text, speakMs)} */
+function startListening(opts = {}){
+  if (!SR) { toast("Reconnaissance vocale indisponible : utilise Chrome ou Edge."); return false; }
+  if (busy && !opts.force) return false;
+  stopListening(true);
+  if (hasTTS && speechSynthesis.speaking) stopSpeaking();
+  const auto = opts.auto ?? S.handsFree;
+  const st = recState = { final: "", interim: "", firstAt: 0, lastAt: 0, timer: null, done: false, auto, opts };
+  const r = rec = new SR();
+  r.lang = opts.lang || "en-US"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onspeechstart = () => { if (!st.firstAt) { st.firstAt = Date.now(); opts.onSpeechStart && opts.onSpeechStart(); } };
+  r.onresult = e => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const tr = e.results[i][0].transcript;
+      if (e.results[i].isFinal) st.final += (st.final ? " " : "") + tr.trim(); else interim += tr;
+    }
+    st.interim = interim.trim();
+    if (!st.firstAt) { st.firstAt = Date.now(); opts.onSpeechStart && opts.onSpeechStart(); }
+    st.lastAt = Date.now();
+    const live = (st.final + " " + st.interim).trim();
+    (opts.onText || showLive)(live);
+    if (st.auto) { clearTimeout(st.timer); st.timer = setTimeout(() => finishListening(st), (opts.silence || S.silence) * 1000); }
+  };
+  r.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") { st.done = true; micDenied(); }
+    else if (e.error === "audio-capture") { st.done = true; showError("Aucun micro détecté. Branche un micro ou autorise-le dans Chrome."); }
+    else if (e.error === "network") { st.done = true; showError("La reconnaissance vocale de Chrome a besoin d'internet. Vérifie ta connexion."); }
+    // "no-speech" and "aborted" are normal: onend handles the restart.
+  };
+  r.onend = () => {
+    if (st !== recState) return;
+    if (st.done) return;
+    if (st.auto && !st.final && !st.interim) { try { r.start(); } catch {} return; }   // Chrome stops on silence: keep listening
+    finishListening(st);
+  };
+  try { r.start(); } catch { return false; }
+  if (!opts.lang) setMic("listening");
+  return true;
+}
+function finishListening(st){
+  if (st.done) return;
+  st.done = true; clearTimeout(st.timer);
+  try { rec && rec.stop(); } catch {}
+  const text = (st.final + " " + st.interim).trim();
+  const ms = st.firstAt ? Math.max(0, (st.lastAt || Date.now()) - st.firstAt) + 600 : 0;
+  showLive("");
+  if (!st.opts.lang) setMic(busy ? "thinking" : "idle");
+  (st.opts.onDone || ((t, m) => { if (t) sendUser(t, m); else if (S.handsFree) startListening(); }))(text, ms);
+}
+/* Push-to-talk release: stop and send what was heard. abort=true discards. */
+function stopListening(abort){
+  const st = recState;
+  if (!st || st.done) return;
+  if (abort) { st.done = true; clearTimeout(st.timer); try { rec.abort(); } catch {} showLive(""); if (micState === "listening") setMic("idle"); return; }
+  setTimeout(() => finishListening(st), 350);   // let the last words arrive
+  try { rec.stop(); } catch {}
+}
+function micDenied(){
+  S.handsFree = false; saveSettings(); applyMode(); setMic("idle");
+  showError("Micro refusé. Clique sur l'icône 🔒 à gauche de l'adresse dans Chrome → Microphone → Autoriser, puis recharge la page. (Si le fichier est ouvert en file://, autorise le micro quand Chrome le demande.)");
+}
+function showLive(t){ $("liveTr").textContent = t ? "“" + t + "”" : ""; }
+
+/* ---- Big mic button: hold to talk, or toggle hands-free ---- */
+const mic = $("mic"); let micState = "idle";
+const MIC_LABELS = { idle: () => S.handsFree ? "Tap to start listening" : "Hold to talk (or Space)", listening: () => S.handsFree ? "Listening… (pause to send)" : "Listening… release to send", thinking: () => "Thinking…", speaking: () => "Speaking… (tap to interrupt)" };
+const MIC_ICONS = { idle: "🎤", listening: "🎙️", thinking: "💭", speaking: "🔊" };
+function setMic(s){ micState = s; mic.dataset.state = s; mic.textContent = MIC_ICONS[s]; $("micLabel").textContent = MIC_LABELS[s](); }
+let pttDown = false;
+function pttStart(){
+  if (qf.active) return;
+  if (!topic) { openTopics(); return; }
+  if (micState === "speaking") { stopSpeaking(); setMic("idle"); if (!S.handsFree) { /* fall through to talk */ } else { startListening(); return; } }
+  if (busy) return;
+  if (S.handsFree) { if (recState && !recState.done) stopListening(true); else startListening(); return; }
+  pttDown = startListening({ auto: false });
+}
+function pttEnd(){ if (!S.handsFree && pttDown) { pttDown = false; stopListening(false); } }
+mic.addEventListener("pointerdown", e => { e.preventDefault(); mic.setPointerCapture?.(e.pointerId); pttStart(); });
+mic.addEventListener("pointerup", pttEnd);
+mic.addEventListener("pointercancel", pttEnd);
+mic.addEventListener("contextmenu", e => e.preventDefault());
+const typingTarget = el => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+window.addEventListener("keydown", e => {
+  if (e.code !== "Space" || e.repeat || typingTarget(document.activeElement) || document.querySelector(".overlay:not(.hidden)")) return;
+  e.preventDefault(); pttStart();
+});
+window.addEventListener("keyup", e => { if (e.code === "Space" && !typingTarget(document.activeElement)) { e.preventDefault(); pttEnd(); } });
+
+function applyMode(){ $("btnMode").setAttribute("aria-pressed", S.handsFree); setMic(micState); }
+$("btnMode").onclick = () => { S.handsFree = !S.handsFree; saveSettings(); applyMode(); if (!S.handsFree) stopListening(true); else if (topic && !busy && micState === "idle") startListening(); };
+function applyListening(){ $("btnListening").setAttribute("aria-pressed", S.listening); }
+$("btnListening").onclick = () => { S.listening = !S.listening; saveSettings(); applyListening(); toast(S.listening ? "Listening mode: AI text hidden. Clique « Show text » pour le révéler." : "Listening mode off"); };
+
+/* =========================================================
+   10. "I'M STUCK" & "COMMENT ON DIT… ?"
+   ========================================================= */
+function transcript(n = 8){
+  return history.slice(-n).filter(m => !m.content.startsWith("(The conversation starts")).map(m => {
+    if (m.role === "assistant") { const j = parseJSONLoose(m.content); return "Alex: " + (j?.reply || m.content); }
+    return "Learner: " + m.content;
+  }).join("\n");
+}
+function clearStarters(){ $("starters").innerHTML = ""; }
+$("btnStuck").onclick = async () => {
+  if (!topic || !lastReply) { toast("Commence d'abord une conversation."); return; }
+  const b = $("btnStuck"); b.disabled = true;
+  try {
+    const raw = await callClaude({ system: `You help a French-speaking learner of English (level ${S.level}) who is stuck answering the last question in a conversation. Give exactly 3 different sentence STARTERS (4 to 9 words each, ending with "…") that they could finish in their own words. Do not write complete answers. Natural spoken English. Reply with JSON only: {"starters": [string, string, string]}.`,
+      messages: [{ role: "user", content: `Conversation so far:\n${transcript()}\n\nGive 3 sentence starters to answer Alex's last question.` }], schema: SCHEMA_STARTERS, maxTokens: 800 });
+    const j = parseJSONLoose(raw); const list = (j?.starters || []).slice(0, 3);
+    if (!list.length) throw new Error("Réponse illisible, réessaie.");
+    $("starters").innerHTML = list.map(s => `<button type="button">${esc(s)}</button>`).join("");
+  } catch (e) { showError(e.message); }
+  b.disabled = false;
+};
+$("starters").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const inp = $("typeInput"); inp.value = b.textContent.replace(/…$|\.\.\.$/, "").trim() + " "; inp.focus();
+  toast("Finish the sentence out loud, or type it. Termine la phrase !");
+});
+
+$("btnHowSay").onclick = () => { if (!topic) { openTopics(); return; } stopListening(true); openOverlay("ovHowSay"); $("hsInput").value = ""; setTimeout(() => $("hsInput").focus(), 50); };
+$("hsCancel").onclick = () => closeOverlay("ovHowSay");
+$("hsMic").onclick = () => {
+  const ok = startListening({ lang: "fr-FR", auto: true, silence: 1.2, force: true, onText: t => $("hsInput").value = t, onDone: t => { $("hsMic").textContent = "🎤 FR"; if (t) $("hsInput").value = t; } });
+  if (ok) $("hsMic").textContent = "● écoute…";
+};
+$("hsInput").addEventListener("keydown", e => { if (e.key === "Enter") $("hsGo").click(); });
+$("hsGo").onclick = async () => {
+  const fr = $("hsInput").value.trim(); if (!fr) return;
+  closeOverlay("ovHowSay");
+  const box = addSys(`<h4>Comment on dit « ${esc(fr)} » ?</h4><p class="typing"></p>`, "help");
+  try {
+    const raw = await callClaude({ system: `You help a French-speaking learner of English (level ${S.level}). Give 2 or 3 natural ways a native speaker would say the French word or phrase in spoken English, fitting the conversation context, from most common to more idiomatic or formal. For each, a very short note IN FRENCH on nuance or usage (max 12 words). JSON only: {"options": [{"en": string, "note": string}]}.`,
+      messages: [{ role: "user", content: `Conversation context:\n${transcript(4)}\n\nFrench: "${fr}"` }], schema: SCHEMA_HOWSAY, maxTokens: 800 });
+    const j = parseJSONLoose(raw); const opts = (j?.options || []).slice(0, 3);
+    if (!opts.length) throw new Error("Réponse illisible, réessaie.");
+    box.innerHTML = `<h4>Comment on dit « ${esc(fr)} » ?</h4><ul>${opts.map(o => `<li><b>${wordsHTML(o.en)}</b> <button class="hbtn" style="padding:0 6px;font-size:12px" data-say="${esc(o.en)}">🔊</button><br><span style="color:var(--mute);font-size:13px">${esc(o.note)}</span></li>`).join("")}</ul><p style="margin:6px 0 0;font-size:13px;color:var(--mute)">Now try it in your answer 👇 (la conversation reprend : ${lastReply ? "réponds à la dernière question" : "à toi"})</p>`;
+    speak(opts.map(o => o.en).join(". "), { noMic: false });
+  } catch (e) { box.remove(); showError(e.message); }
+};
+chat.addEventListener("click", e => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, { noMic: true }); });
+
+/* =========================================================
+   11. QUICK FIRE MODE
+   ========================================================= */
+const qf = { active: false, qs: [], i: 0, results: [], timer: null, phase: "" };
+$("btnQuick").onclick = startQuickFire;
+async function startQuickFire(){
+  stopListening(true); stopSpeaking();
+  Object.assign(qf, { active: true, qs: [], i: 0, results: [], phase: "load" });
+  openOverlay("ovQuick"); $("qfStage").classList.remove("hidden"); $("qfResult").classList.add("hidden"); $("qfSkip").classList.remove("hidden");
+  $("qfStop").textContent = "Stop"; $("qfQ").textContent = "Getting questions ready…"; $("qfCount").textContent = ""; $("qfAns").textContent = ""; $("qfProg").style.width = "0%";
+  const theme = topic && !["roleplay"].includes(topic.id) ? topic.brief : TOPICS[0].brief;
+  try {
+    const raw = await callClaude({ system: `You write rapid-fire speaking drill questions for a French-speaking learner of English (level ${S.level}). Write 8 short, direct, everyday questions (max 12 words each) that anyone can answer instantly from personal experience or opinion, mixing tenses (present, past, future, would). No yes/no questions. Natural spoken English. JSON only: {"questions": [8 strings]}.`,
+      messages: [{ role: "user", content: `Theme: ${theme}\nMake them varied and quick to answer.` }], schema: SCHEMA_QUESTIONS, maxTokens: 900 });
+    const j = parseJSONLoose(raw); qf.qs = (j?.questions || []).filter(Boolean).slice(0, 8);
+    if (!qf.qs.length) throw new Error("Questions illisibles, réessaie.");
+  } catch (e) { qf.active = false; closeOverlay("ovQuick"); showError(e.message); return; }
+  nextQuestion();
+}
+function nextQuestion(){
+  clearInterval(qf.timer); stopListening(true);
+  if (!qf.active) return;
+  if (qf.i >= qf.qs.length) { endQuickFire(); return; }
+  const q = qf.qs[qf.i];
+  qf.phase = "ask"; qf.cur = { q, answer: "", reaction: null };
+  $("qfQ").textContent = q; $("qfCount").className = "qf-count"; $("qfCount").textContent = "🔊"; $("qfAns").textContent = ""; $("qfInput").value = "";
+  $("qfProg").style.width = (qf.i / qf.qs.length * 100) + "%";
+  speak(q, { noMic: true, onEnd: () => { if (qf.active && qf.cur.q === q) startCountdown(); } });
+}
+function startCountdown(){
+  qf.phase = "count";
+  const limit = S.countdown * 1000, t0 = qf.t0 = Date.now(), cur = qf.cur;
+  const tick = () => { const left = Math.max(0, limit - (Date.now() - t0)); $("qfCount").textContent = Math.ceil(left / 1000); if (left <= 0 && qf.phase === "count") miss(); };
+  tick(); qf.timer = setInterval(tick, 100);
+  if (SR) startListening({ auto: true, force: true, lang: "en-US", silence: Math.max(1.2, S.silence),
+    onSpeechStart: () => reacted(cur),
+    onText: t => { if (qf.cur === cur) $("qfAns").textContent = "“" + t + "”"; },
+    onDone: t => { if (qf.cur === cur) answered(t); } });
+  else setTimeout(() => $("qfInput").focus(), 50);
+}
+function reacted(cur){
+  if (qf.cur !== cur || qf.phase !== "count") return;
+  cur.reaction = Date.now() - qf.t0; qf.phase = "answer"; clearInterval(qf.timer);
+  $("qfCount").className = "qf-count go"; $("qfCount").textContent = `Go on… (${(cur.reaction / 1000).toFixed(1)} s)`;
+}
+function answered(text){
+  const cur = qf.cur; if (!cur || cur.done) return;
+  cur.done = true; cur.answer = text || cur.answer;
+  if (cur.reaction === null && text) cur.reaction = Date.now() - qf.t0;
+  qf.results.push(cur); qf.i++;
+  setTimeout(nextQuestion, 500);
+}
+function miss(){
+  const cur = qf.cur; if (cur.done) return;
+  clearInterval(qf.timer); qf.phase = "miss";
+  $("qfCount").className = "qf-count miss"; $("qfCount").textContent = "Time's up!";
+  // keep listening a little: a late answer still counts as answered, but without reaction points
+  setTimeout(() => { if (!cur.done && qf.cur === cur && !(recState && recState.firstAt)) { cur.done = true; stopListening(true); qf.results.push(cur); qf.i++; nextQuestion(); } }, 1500);
+}
+$("qfInput").addEventListener("input", () => { if (qf.cur && qf.phase === "count") reacted(qf.cur); });
+$("qfForm").addEventListener("submit", e => { e.preventDefault(); if (qf.cur && qf.phase !== "ask") { stopListening(true); answered($("qfInput").value.trim()); } });
+$("qfSkip").onclick = () => { if (qf.cur && !qf.cur.done) { stopSpeaking(); stopListening(true); qf.cur.done = true; qf.results.push(qf.cur); qf.i++; nextQuestion(); } };
+$("qfStop").onclick = () => { if (qf.active && qf.results.length && $("qfResult").classList.contains("hidden")) endQuickFire(); else { qf.active = false; clearInterval(qf.timer); stopSpeaking(); stopListening(true); closeOverlay("ovQuick"); } };
+async function endQuickFire(){
+  qf.active = false; clearInterval(qf.timer); stopListening(true); stopSpeaking();
+  const limit = S.countdown * 1000, R = qf.results;
+  const pts = R.map(r => r.reaction !== null && r.reaction <= limit && r.answer ? Math.round(100 - 60 * r.reaction / limit) : 0);
+  const score = R.length ? Math.round(pts.reduce((a, b) => a + b, 0) / R.length) : 0;
+  const answeredN = R.filter(r => r.answer).length, onTime = pts.filter(p => p > 0).length;
+  const reacts = R.filter(r => r.reaction !== null).map(r => r.reaction);
+  const avg = reacts.length ? (reacts.reduce((a, b) => a + b, 0) / reacts.length / 1000).toFixed(1) : "–";
+  const verdict = score >= 75 ? "Excellent reflexes! 🔥" : score >= 50 ? "Good — keep going 💪" : "Warm-up done. Try again: answer simply and fast.";
+  $("qfStage").classList.add("hidden"); $("qfSkip").classList.add("hidden"); $("qfStop").textContent = "Close";
+  const res = $("qfResult"); res.classList.remove("hidden");
+  res.innerHTML = `<div class="stats"><div class="stat"><b>${score}/100</b><span>Reactivity score · score de réactivité</span></div><div class="stat"><b>${onTime}/${R.length}</b><span>Started in time · à temps</span></div><div class="stat"><b>${avg} s</b><span>Average reaction · réaction moyenne</span></div><div class="stat"><b>${answeredN}</b><span>Answers · réponses</span></div></div><p><b>${verdict}</b></p><h3>Your answers</h3><ol id="qfList">${R.map(r => `<li><b>${esc(r.q)}</b><br>${r.answer ? "“" + esc(r.answer) + "”" : "<i style='color:var(--mute)'>no answer</i>"}<div class="qfb" style="color:var(--accent);font-size:14px"></div></li>`).join("")}</ol><p id="qfTip" style="color:var(--mute)">Native versions loading…</p><div class="actions"><button class="hbtn primary" id="qfAgain" type="button">Play again</button></div>`;
+  $("qfAgain").onclick = startQuickFire;
+  try {
+    const raw = await callClaude({ system: `You coach a French-speaking learner of English (level ${S.level}) after a rapid-fire speaking drill. For each question, give "better": a short natural native-speaker answer based on THEIR answer (keep their idea; if they gave none, a simple model answer). Same order and number as the input. Then "tip": one short tip IN FRENCH to answer faster without translating in their head. JSON only: {"items":[{"better": string}], "tip": string}.`,
+      messages: [{ role: "user", content: R.map((r, i) => `${i + 1}. Q: ${r.q}\n   A: ${r.answer || "(no answer)"}`).join("\n") }], schema: SCHEMA_QF_REVIEW, maxTokens: 1500 });
+    const j = parseJSONLoose(raw);
+    document.querySelectorAll("#qfList .qfb").forEach((d, i) => { const b = j?.items?.[i]?.better; if (b) d.innerHTML = "→ " + wordsHTML(b); });
+    $("qfTip").textContent = j?.tip ? "💡 " + j.tip : "";
+  } catch (e) { $("qfTip").textContent = "(Versions natives indisponibles : " + e.message + ")"; }
+}
+
+/* =========================================================
+   12. VOCABULARY NOTEBOOK (click a word / select an expression)
+   ========================================================= */
+let vocab = LS.get("su.vocab", []);
+const saveVocab = () => LS.set("su.vocab", vocab);
+let pop = null;
+function closePop(){ if (pop) { pop.remove(); pop = null; } }
+function sentenceAround(text, term){
+  const sents = text.match(/[^.!?]+[.!?]*/g) || [text];
+  return (sents.find(s => s.toLowerCase().includes(term.toLowerCase())) || text).trim();
+}
+function showPop(term, context, x, y){
+  closePop();
+  term = term.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, "").trim();
+  if (!term || term.length > 80) return;
+  pop = document.createElement("div"); pop.className = "popover";
+  pop.innerHTML = `<b>${esc(term)}</b><button type="button">+ Notebook</button>`;
+  document.body.appendChild(pop);
+  const w = pop.offsetWidth; pop.style.left = Math.max(8, Math.min(x - w / 2, innerWidth - w - 8)) + "px"; pop.style.top = Math.max(8, y - 50) + "px";
+  pop.querySelector("button").onclick = () => { closePop(); addVocab(term, sentenceAround(context, term)); };
+}
+document.addEventListener("mouseup", e => {
+  if (e.target.closest(".popover")) return;
+  setTimeout(() => {
+    const sel = window.getSelection(); const txt = sel ? sel.toString().trim() : "";
+    const host = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement)?.closest(".msg.ai, .coach-body, .msg.help, #qfResult") : null;
+    if (txt && txt.includes(" ") && host) { const r = sel.getRangeAt(0).getBoundingClientRect(); showPop(txt, host.textContent, r.left + r.width / 2, r.top); return; }
+    const w = e.target.closest(".w");
+    if (w && !txt) { const r = w.getBoundingClientRect(); const ctx = w.closest(".txt, .corr, .better, li, .fb") || w.parentElement; showPop(w.textContent, ctx.textContent, r.left + r.width / 2, r.top); return; }
+    if (!e.target.closest(".w")) closePop();
+  }, 10);
+});
+async function addVocab(term, example){
+  if (vocab.some(v => v.term.toLowerCase() === term.toLowerCase())) { toast("Déjà dans ton carnet."); return; }
+  const item = { id: Date.now(), term, translation: "…", note: "", example, added: new Date().toISOString(), known: 0 };
+  vocab.unshift(item); saveVocab(); toast(`« ${term} » ajouté au carnet`);
+  try {
+    const raw = await callClaude({ system: `Translate an English word or expression for a French speaker, in the sense it has in the example sentence. "translation": the French translation (short). "note": optional very short usage note in French (or empty). JSON only: {"translation": string, "note": string}.`,
+      messages: [{ role: "user", content: `Expression: "${term}"\nExample: "${example}"` }], schema: SCHEMA_VOCAB, maxTokens: 500 });
+    const j = parseJSONLoose(raw);
+    item.translation = j?.translation || "(traduction indisponible)"; item.note = j?.note || "";
+  } catch (e) { item.translation = "(traduction indisponible : " + e.message + ")"; }
+  saveVocab(); if (!$("ovNotebook").classList.contains("hidden")) renderNotebook();
+}
+function renderNotebook(){
+  $("nbFlash").classList.add("hidden"); $("nbList").classList.remove("hidden"); $("nbReview").textContent = "Flashcards review";
+  $("nbList").innerHTML = vocab.length ? `<div class="vlist">${vocab.map(v => `<div class="vitem"><div><span class="term">${esc(v.term)}</span> — <span class="tr">${esc(v.translation)}</span>${v.note ? ` <span style="color:var(--mute);font-size:13px">(${esc(v.note)})</span>` : ""}</div><div><button data-sp="${v.id}" title="Écouter">🔊</button><button data-del="${v.id}" title="Supprimer">✕</button></div><div class="exs">“${esc(v.example)}”</div></div>`).join("")}</div>` : `<p class="empty">Ton carnet est vide. Clique sur un mot dans une réplique de l'IA pour l'ajouter.</p>`;
+}
+$("nbList").addEventListener("click", e => {
+  const d = e.target.closest("[data-del]"), s = e.target.closest("[data-sp]");
+  if (d) { vocab = vocab.filter(v => String(v.id) !== d.dataset.del); saveVocab(); renderNotebook(); }
+  if (s) { const v = vocab.find(v => String(v.id) === s.dataset.sp); if (v) speak(v.term, { noMic: true }); }
+});
+let deck = [], card = 0, flipped = false;
+$("nbReview").onclick = () => {
+  if (!$("nbFlash").classList.contains("hidden")) { renderNotebook(); return; }
+  if (!vocab.length) { toast("Ajoute d'abord des mots au carnet."); return; }
+  deck = [...vocab].sort((a, b) => (a.known || 0) - (b.known || 0) || Math.random() - .5).slice(0, 20); card = 0; flipped = false;
+  $("nbList").classList.add("hidden"); $("nbFlash").classList.remove("hidden"); $("nbReview").textContent = "Back to list"; renderCard();
+};
+function renderCard(){
+  if (card >= deck.length) { $("nbFlash").innerHTML = `<div class="flash"><div><div class="big">Done! 🎉</div><div class="sm">${deck.length} cartes révisées.</div></div></div>`; return; }
+  const v = deck[card];
+  $("nbFlash").innerHTML = `<p class="fr">Carte ${card + 1} / ${deck.length} — clique sur la carte pour la retourner.</p><div class="flash" id="fcard">${flipped ? `<div><div class="big">${esc(v.translation)}</div><div class="sm">${esc(v.term)}${v.note ? " · " + esc(v.note) : ""}</div></div>` : `<div><div class="big">${esc(v.term)}</div><div class="sm">“${esc(v.example)}”</div></div>`}</div><div class="actions"><button class="hbtn" id="fcSay" type="button">🔊</button><button class="hbtn" id="fcAgain" type="button">À revoir</button><button class="hbtn primary" id="fcKnow" type="button">Je sais ✓</button></div>`;
+  $("fcard").onclick = () => { flipped = !flipped; renderCard(); };
+  $("fcSay").onclick = () => speak(v.term, { noMic: true });
+  $("fcAgain").onclick = () => { v.known = Math.max(0, (v.known || 0) - 1); saveVocab(); card++; flipped = false; renderCard(); };
+  $("fcKnow").onclick = () => { v.known = (v.known || 0) + 1; saveVocab(); card++; flipped = false; renderCard(); };
+}
+$("btnNotebook").onclick = () => { renderNotebook(); openOverlay("ovNotebook"); };
+$("nbClose").onclick = () => closeOverlay("ovNotebook");
+
+/* =========================================================
+   13. END SESSION: SUMMARY & HISTORY
+   ========================================================= */
+$("btnEnd").onclick = endSession;
+async function endSession(){
+  stopListening(true); stopSpeaking();
+  const T = session.userTurns;
+  if (!T.length) { toast("Pas encore de réplique : parle un peu avant de faire le bilan !"); return; }
+  const totalMin = Math.max(1, Math.round((Date.now() - session.start) / 60000));
+  const speakSec = Math.round(session.speakMs / 1000);
+  const avgWords = (T.reduce((a, t) => a + t.words, 0) / T.length).toFixed(1);
+  const stats = { date: new Date().toISOString(), topics: [...new Set(session.topics)], totalMin, speakSec, turns: T.length, avgWords };
+  openOverlay("ovSummary");
+  const box = $("sumBody");
+  box.innerHTML = `<h2>Session summary</h2><p class="fr">Bilan de ta session · ${esc(stats.topics.join(", "))}</p>${statsHTML(stats)}<p class="typing" style="color:var(--mute)">Analysing your answers…</p>`;
+  let rep = null;
+  try {
+    const raw = await callClaude({ system: `You are an English speaking coach for a French-speaking learner (level ${S.level}, Master's student in finance). From the session data, produce: "top_errors": the 3 mistakes that came back most often or matter most (each with "error" = a typical wrong phrasing they used, "fix" = the correct version, "explication" = short explanation in French); "expressions": 5 useful natural expressions or phrasal verbs to remember, preferably ones Alex used in the conversation, with "en" and "fr" translation; "advice": one concrete piece of advice IN FRENCH for next session (2 sentences max). JSON only.`,
+      messages: [{ role: "user", content: `Learner's messages:\n${T.map(t => "- " + t.text).join("\n")}\n\nCorrections given during the session:\n${session.feedback.map(f => `- "${f.original}" → "${f.correction}" (${f.explication})`).join("\n") || "(none)"}\n\nAlex's replies:\n${session.aiReplies.slice(-15).map(r => "- " + r).join("\n")}` }], schema: SCHEMA_SUMMARY, maxTokens: 2500 });
+    rep = parseJSONLoose(raw);
+  } catch (e) { rep = null; box.querySelector(".typing").textContent = "Analyse indisponible : " + e.message; }
+  const full = { ...stats, top_errors: rep?.top_errors?.slice(0, 3) || [], expressions: rep?.expressions?.slice(0, 5) || [], advice: rep?.advice || "" };
+  const sessions = LS.get("su.sessions", []); sessions.unshift(full); LS.set("su.sessions", sessions.slice(0, 100));
+  box.innerHTML = `<h2>Session summary</h2><p class="fr">Bilan de ta session · ${esc(stats.topics.join(", "))}</p>${statsHTML(stats)}${reportHTML(full)}<div class="actions"><button class="hbtn" id="sumClose" type="button">Keep talking</button><button class="hbtn primary" id="sumNew" type="button">New session</button></div>`;
+  $("sumClose").onclick = () => closeOverlay("ovSummary");
+  $("sumNew").onclick = () => { closeOverlay("ovSummary"); session = newSession(); history = []; topic = null; lastReply = ""; chat.innerHTML = ""; coachBody.innerHTML = '<p class="empty">Corrections of your last sentence will appear here.</p>'; $("topicChip").textContent = "No topic yet"; openTopics(); };
+}
+function statsHTML(s){
+  const sp = s.speakSec >= 60 ? `${Math.floor(s.speakSec / 60)} min ${s.speakSec % 60} s` : `${s.speakSec} s`;
+  return `<div class="stats"><div class="stat"><b>${sp}</b><span>Speaking time · temps de parole</span></div><div class="stat"><b>${s.turns}</b><span>Your turns · tes répliques</span></div><div class="stat"><b>${s.avgWords}</b><span>Words per answer · mots par réplique</span></div><div class="stat"><b>${s.totalMin} min</b><span>Session length · durée</span></div></div>`;
+}
+function reportHTML(r){
+  return `${r.top_errors.length ? `<h3>Your 3 recurring mistakes · erreurs fréquentes</h3><ol>${r.top_errors.map(e => `<li><s style="color:var(--err)">${esc(e.error)}</s> → <b style="color:var(--ok)">${wordsHTML(e.fix)}</b><br><span style="color:var(--mute);font-size:13.5px">${esc(e.explication)}</span></li>`).join("")}</ol>` : ""}
+  ${r.expressions.length ? `<h3>5 expressions to remember · à retenir</h3><ul>${r.expressions.map(x => `<li><b>${wordsHTML(x.en)}</b> — ${esc(x.fr)}</li>`).join("")}</ul>` : ""}
+  ${r.advice ? `<h3>Next time · pour la prochaine fois</h3><p>${esc(r.advice)}</p>` : ""}`;
+}
+$("btnHistory").onclick = () => {
+  const sessions = LS.get("su.sessions", []);
+  $("histList").innerHTML = sessions.length ? sessions.map(s => `<details class="fb" style="margin-bottom:8px"><summary><b>${new Date(s.date).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</b> · ${esc((s.topics || []).join(", "))} · ${s.turns} répliques · ${s.avgWords} mots/réplique</summary>${statsHTML(s)}${reportHTML(s)}</details>`).join("") : `<p class="empty">Aucune session terminée pour l'instant. Clique sur « End session » à la fin d'une conversation.</p>`;
+  openOverlay("ovHistory");
+};
+$("histClose").onclick = () => closeOverlay("ovHistory");
+
+/* =========================================================
+   14. OVERLAYS: KEY, SETTINGS, TOPICS, TOASTS
+   ========================================================= */
+function openOverlay(id){ $(id).classList.remove("hidden"); }
+function closeOverlay(id){ $(id).classList.add("hidden"); }
+function toast(t){ const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+
+function openKeyModal(){ $("keyInput").value = ""; $("keyErr").classList.add("hidden"); openOverlay("ovKey"); setTimeout(() => $("keyInput").focus(), 50); }
+$("keySave").onclick = () => {
+  const k = $("keyInput").value.trim();
+  if (!/^sk-ant-/.test(k)) { $("keyErr").textContent = "Cette clé ne ressemble pas à une clé Anthropic (elle doit commencer par sk-ant-)."; $("keyErr").classList.remove("hidden"); return; }
+  apiKey = k; LS.set("su.key", k); closeOverlay("ovKey"); if (!topic) openTopics();
+};
+$("keyInput").addEventListener("keydown", e => { if (e.key === "Enter") $("keySave").click(); });
+
+function fillSettings(){
+  $("setKey").value = apiKey; $("setKey").type = "password"; $("setKeyShow").textContent = "Show";
+  $("setModel").value = S.model; $("setLevel").value = S.level; if (hasTTS) loadVoices(); $("setVoice").value = S.voice;
+  $("setRate").value = S.rate; $("rateVal").textContent = (+S.rate).toFixed(2);
+  $("setSilence").value = S.silence; $("silVal").textContent = (+S.silence).toFixed(1);
+  $("setCount").value = S.countdown; $("cntVal").textContent = S.countdown;
+}
+$("btnSettings").onclick = () => { fillSettings(); openOverlay("ovSettings"); };
+$("setKeyShow").onclick = () => { const k = $("setKey"); k.type = k.type === "password" ? "text" : "password"; $("setKeyShow").textContent = k.type === "password" ? "Show" : "Hide"; };
+$("setRate").oninput = e => $("rateVal").textContent = (+e.target.value).toFixed(2);
+$("setSilence").oninput = e => $("silVal").textContent = (+e.target.value).toFixed(1);
+$("setCount").oninput = e => $("cntVal").textContent = e.target.value;
+$("setTest").onclick = () => { const v = voices.find(x => x.name === $("setVoice").value); stopSpeaking(); if (!hasTTS) return; const u = new SpeechSynthesisUtterance("Hi! I'm Alex. So, how's your day going so far?"); if (v) { u.voice = v; u.lang = v.lang; } u.rate = +$("setRate").value; speechSynthesis.speak(u); };
+$("setCancel").onclick = () => closeOverlay("ovSettings");
+$("setSave").onclick = () => {
+  const k = $("setKey").value.trim();
+  if (k && !/^sk-ant-/.test(k)) { toast("La clé doit commencer par sk-ant-"); return; }
+  if (k !== apiKey) { apiKey = k; LS.set("su.key", k); structuredOK = true; LS.set("su.structured", true); }
+  const modelChanged = S.model !== $("setModel").value;
+  Object.assign(S, { model: $("setModel").value, level: $("setLevel").value, voice: $("setVoice").value, rate: +$("setRate").value, silence: +$("setSilence").value, countdown: +$("setCount").value });
+  if (modelChanged) { structuredOK = true; LS.set("su.structured", true); }
+  saveSettings(); closeOverlay("ovSettings"); applyMode(); toast("Settings saved");
+  if (!apiKey) openKeyModal();
+};
+
+function openTopics(){
+  stopListening(true);
+  $("topicGrid").innerHTML = TOPICS.map(t => `<button class="tcard" data-t="${t.id}" type="button"><span class="ic">${t.ic}</span><b>${esc(t.name)}</b><span>${esc(t.fr)}</span></button>`).join("");
+  $("rpBox").classList.add("hidden"); $("topicClose").classList.toggle("hidden", !topic);
+  openOverlay("ovTopics");
+}
+$("topicGrid").addEventListener("click", e => {
+  const c = e.target.closest(".tcard"); if (!c) return;
+  const t = TOPICS.find(x => x.id === c.dataset.t);
+  if (t.id === "roleplay") { $("rpBox").classList.remove("hidden"); $("rpInput").focus(); return; }
+  startTopic(t);
+});
+$("rpStart").onclick = () => { const d = $("rpInput").value.trim(); if (!d) { $("rpInput").focus(); return; } startTopic(TOPICS.find(x => x.id === "roleplay"), d); };
+$("topicRandom").onclick = () => startTopic(TOPICS.filter(t => t.id !== "roleplay")[Math.floor(Math.random() * (TOPICS.length - 1))]);
+$("topicClose").onclick = () => closeOverlay("ovTopics");
+$("btnTopic").onclick = openTopics;
+
+/* =========================================================
+   15. START-UP
+   ========================================================= */
+applyCoach(); applyMode(); applyListening(); setMic("idle");
+addSys("Choose a topic, then hold the mic (or Space) and speak. Don't aim for perfect sentences: answer fast! <br><i>Choisis un sujet, maintiens le micro (ou la barre espace) et parle. Vise la spontanéité, pas la perfection.</i>");
+if (!apiKey) openKeyModal(); else openTopics();
+</script>
+</body>
+</html>
