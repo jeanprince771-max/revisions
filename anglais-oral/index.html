@@ -650,7 +650,7 @@ function startListening(opts = {}){
     if (st.auto) { clearTimeout(st.timer); st.timer = setTimeout(() => finishListening(st), (opts.silence || S.silence) * 1000); }
   };
   r.onerror = e => {
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") { st.done = true; micDenied(); }
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") { st.done = true; micDenied(micReady ? "service" : "permission"); }
     else if (e.error === "audio-capture") { st.done = true; showError("Aucun micro détecté. Branche un micro ou autorise-le dans Chrome."); }
     else if (e.error === "network") { st.done = true; showError("La reconnaissance vocale de Chrome a besoin d'internet. Vérifie ta connexion."); }
     // "no-speech" and "aborted" are normal: onend handles the restart.
@@ -683,9 +683,37 @@ function stopListening(abort){
   setTimeout(() => finishListening(st), 350);   // let the last words arrive
   try { rec.stop(); } catch {}
 }
-function micDenied(){
+/* ---- Microphone permission & diagnosis ----
+   Asking getUserMedia first gives the real Chrome prompt and tells apart:
+   permission refused, no microphone, page shown inside a preview frame, and
+   Chrome's speech service refusing a page opened from a file (file://). */
+let micReady = false;
+const inFrame = (() => { try { return window.top !== window.self; } catch { return true; } })();
+async function ensureMic(){
+  if (micReady) return true;
+  if (!navigator.mediaDevices?.getUserMedia) { micReady = true; return true; }   // old browser: let SpeechRecognition ask
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach(t => t.stop());
+    micReady = true; return true;
+  } catch (e) {
+    if (e.name === "NotFoundError" || e.name === "OverconstrainedError") showError("Aucun micro détecté. Branche un micro (ou un casque avec micro) puis réessaie.");
+    else if (e.name === "NotReadableError") showError("Le micro est déjà utilisé par une autre application (Teams, Zoom, Discord…). Ferme-la puis réessaie.");
+    else micDenied("permission");
+    return false;
+  }
+}
+function micDenied(kind){
   S.handsFree = false; saveSettings(); applyMode(); setMic("idle");
-  showError("Micro refusé. Clique sur l'icône 🔒 à gauche de l'adresse dans Chrome → Microphone → Autoriser, puis recharge la page. (Si le fichier est ouvert en file://, autorise le micro quand Chrome le demande.)");
+  if (inFrame) {
+    showError("Cette page est affichée dans un aperçu (par exemple dans l'application Claude) qui bloque le micro. Télécharge index.html et ouvre-le directement dans Chrome ou Edge : double-clic sur le fichier, ou clic droit → Ouvrir avec → Google Chrome.");
+  } else if (kind === "service" && location.protocol === "file:") {
+    showError("Le micro est autorisé, mais Chrome refuse la reconnaissance vocale pour un fichier ouvert directement (adresse en file://). Lance plutôt l'appli avec « Lancer Speak Up (Windows).bat » ou « Lancer Speak Up (Mac).command », placés à côté d'index.html : ils l'ouvrent à l'adresse http://localhost:8765, où le micro fonctionne. Ta clé API sera à recoller une fois.");
+  } else if (kind === "service") {
+    showError("Chrome refuse la reconnaissance vocale sur cette page. Vérifie l'icône à gauche de l'adresse → Microphone → Autoriser, puis recharge. Dans Edge, active aussi « Reconnaissance vocale en ligne » dans les paramètres de confidentialité de Windows.");
+  } else {
+    showError("Micro refusé. Clique sur l'icône à gauche de l'adresse (🔒 ou ⓘ) → Microphone → Autoriser, puis recharge la page. Sur Windows, vérifie aussi Paramètres → Confidentialité → Microphone → « Autoriser les applications de bureau ». Sur Mac : Réglages Système → Confidentialité → Micro → Chrome.");
+  }
 }
 function showLive(t){ $("liveTr").textContent = t ? "“" + t + "”" : ""; }
 
@@ -698,13 +726,15 @@ let pttDown = false;
 function pttStart(){
   if (qf.active) return;
   if (!topic) { openTopics(); return; }
+  if (!SR) { toast("Reconnaissance vocale indisponible : utilise Chrome ou Edge."); return; }
+  if (!micReady) { ensureMic().then(ok => { if (ok) toast("Micro autorisé ✓ Maintiens à nouveau le bouton (ou Espace) pour parler."); }); return; }
   if (micState === "speaking") { stopSpeaking(); setMic("idle"); if (!S.handsFree) { /* fall through to talk */ } else { startListening(); return; } }
   if (busy) return;
   if (S.handsFree) { if (recState && !recState.done) stopListening(true); else startListening(); return; }
   pttDown = startListening({ auto: false });
 }
 function pttEnd(){ if (!S.handsFree && pttDown) { pttDown = false; stopListening(false); } }
-mic.addEventListener("pointerdown", e => { e.preventDefault(); mic.setPointerCapture?.(e.pointerId); pttStart(); });
+mic.addEventListener("pointerdown", e => { e.preventDefault(); try { mic.setPointerCapture(e.pointerId); } catch {} pttStart(); });
 mic.addEventListener("pointerup", pttEnd);
 mic.addEventListener("pointercancel", pttEnd);
 mic.addEventListener("contextmenu", e => e.preventDefault());
@@ -750,7 +780,8 @@ $("starters").addEventListener("click", e => {
 
 $("btnHowSay").onclick = () => { if (!topic) { openTopics(); return; } stopListening(true); openOverlay("ovHowSay"); $("hsInput").value = ""; setTimeout(() => $("hsInput").focus(), 50); };
 $("hsCancel").onclick = () => closeOverlay("ovHowSay");
-$("hsMic").onclick = () => {
+$("hsMic").onclick = async () => {
+  if (!(await ensureMic())) return;
   const ok = startListening({ lang: "fr-FR", auto: true, silence: 1.2, force: true, onText: t => $("hsInput").value = t, onDone: t => { $("hsMic").textContent = "🎤 FR"; if (t) $("hsInput").value = t; } });
   if (ok) $("hsMic").textContent = "● écoute…";
 };
@@ -777,6 +808,7 @@ const qf = { active: false, qs: [], i: 0, results: [], timer: null, phase: "" };
 $("btnQuick").onclick = startQuickFire;
 async function startQuickFire(){
   stopListening(true); stopSpeaking();
+  if (SR && !(await ensureMic())) return;
   Object.assign(qf, { active: true, qs: [], i: 0, results: [], phase: "load" });
   openOverlay("ovQuick"); $("qfStage").classList.remove("hidden"); $("qfResult").classList.add("hidden"); $("qfSkip").classList.remove("hidden");
   $("qfStop").textContent = "Stop"; $("qfQ").textContent = "Getting questions ready…"; $("qfCount").textContent = ""; $("qfAns").textContent = ""; $("qfProg").style.width = "0%";
