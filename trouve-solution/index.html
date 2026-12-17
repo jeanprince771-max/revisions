@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trouve Solution</title>
+<meta name="theme-color" content="#14161c">
+<style>
+:root{
+  --bg:#14161c; --fg:#f2f3f5; --muted:#9aa0ab; --card:#1e2129; --line:#2c303b; --accent:#5b8cff;
+  --c1:#1fae5b; --c2:#f2c230; --c3:#2f7df6; --c4:#9b59d0; --c0:#59606e; --err:#d9534f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  transition:background .25s;display:flex;flex-direction:column;min-height:100%}
+body[data-c="1"]{--bg:var(--c1)} body[data-c="2"]{--bg:var(--c2);--fg:#1b1b1b;--muted:#3b3b3b}
+body[data-c="3"]{--bg:var(--c3)} body[data-c="4"]{--bg:var(--c4)} body[data-c="0"]{--bg:var(--c0)}
+body[data-c]{--card:rgba(0,0,0,.18);--line:rgba(0,0,0,.2);--muted:rgba(255,255,255,.85)}
+body[data-c] #big[data-s="idle"]{background:rgba(0,0,0,.28)}
+body[data-c="2"]{--card:rgba(255,255,255,.35);--muted:#3b3b3b}
+header{display:flex;align-items:center;gap:10px;padding:14px 16px}
+header h1{font-size:19px;margin:0;flex:1;letter-spacing:.2px}
+header h1 span{color:var(--muted);font-weight:500;font-size:13px;margin-left:6px}
+.icon{background:var(--card);border:1px solid var(--line);color:var(--fg);border-radius:10px;width:40px;height:40px;font-size:18px;cursor:pointer}
+main{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 16px 24px;gap:18px;max-width:720px;width:100%;margin:0 auto}
+#big{width:min(62vw,240px);aspect-ratio:1;border-radius:50%;border:none;cursor:pointer;font-size:64px;color:#fff;
+  background:var(--accent);box-shadow:0 10px 40px rgba(0,0,0,.35);transition:transform .15s, background .2s;margin-top:8px}
+#big:active{transform:scale(.97)}
+#big[data-s="rec"]{background:var(--err);animation:pulse 1.4s infinite}
+#big[data-s="think"]{background:#444b5a;cursor:wait}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(217,83,79,.6)}70%{box-shadow:0 0 0 28px rgba(217,83,79,0)}100%{box-shadow:0 0 0 0 rgba(217,83,79,0)}}
+#hint{color:var(--muted);text-align:center;min-height:1.4em;margin:0}
+#timer{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px;min-height:1.2em;margin:-10px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;width:100%}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 6px}
+#live{min-height:3em;white-space:pre-wrap}
+#live:empty::before{content:"Ce que tu dis s'affichera ici…";color:var(--muted)}
+#answer{display:none;text-align:center}
+#answer .num{font-size:88px;font-weight:800;line-height:1}
+#answer .opt{font-size:24px;font-weight:700;margin:6px 0 2px}
+#answer .q{color:var(--muted);font-size:15px}
+#answer .conf{display:inline-block;margin-top:8px;font-size:13px;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.2)}
+#opts{list-style:none;padding:0;margin:10px 0 0;text-align:left}
+#opts li{padding:7px 10px;border-radius:10px;margin:4px 0;display:flex;gap:10px;align-items:center}
+#opts li b{display:inline-flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;color:#fff;flex:none}
+#opts li.ok{background:rgba(255,255,255,.22);font-weight:700}
+#expl{text-align:left;margin-top:10px}
+.row{display:flex;gap:8px;width:100%}
+textarea,input,select{width:100%;background:rgba(0,0,0,.15);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+textarea{min-height:80px;resize:vertical}
+.btn{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#err{display:none;background:var(--err);color:#fff;border-radius:12px;padding:12px 14px;width:100%}
+dialog{background:#1e2129;color:#f2f3f5;border:1px solid #2c303b;border-radius:16px;max-width:520px;width:calc(100% - 32px);padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog label{display:block;margin:12px 0 4px;font-weight:600;font-size:14px}
+dialog small{color:#9aa0ab;display:block;margin-top:4px}
+dialog a{color:#8fb0ff}
+details summary{cursor:pointer;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Trouve Solution <span>QCM à la voix</span></h1>
+  <button class="icon" id="btnTest" title="Tester avec du texte">⌨️</button>
+  <button class="icon" id="btnSet" title="Réglages">⚙️</button>
+</header>
+
+<main>
+  <button id="big" data-s="idle" aria-label="Enregistrer">🎤</button>
+  <p id="hint">Appuie, lis la question puis les propositions, et appuie à nouveau.</p>
+  <p id="timer"></p>
+
+  <div id="err"></div>
+
+  <section class="card" id="answer" aria-live="polite">
+    <div class="num" id="aNum"></div>
+    <div class="opt" id="aOpt"></div>
+    <div class="q" id="aQ"></div>
+    <span class="conf" id="aConf"></span>
+    <ul id="opts"></ul>
+    <div id="expl"></div>
+    <p style="margin:12px 0 0"><button class="btn ghost" id="btnReset">Nouvelle question</button></p>
+  </section>
+
+  <section class="card">
+    <h2>Transcription</h2>
+    <div id="live"></div>
+  </section>
+
+  <section class="card" id="testBox" hidden>
+    <h2>Tester sans micro</h2>
+    <textarea id="txt">2 plus 2 est égal à combien ? 3, 6 ou 4</textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="btnAsk">Trouver la réponse</button>
+      <button class="btn ghost" id="btnColors">Tester les couleurs</button>
+    </div>
+  </section>
+
+  <div class="legend">
+    <span><i style="background:var(--c1)"></i>Réponse 1 = vert</span>
+    <span><i style="background:var(--c2)"></i>2 = jaune</span>
+    <span><i style="background:var(--c3)"></i>3 = bleu</span>
+    <span><i style="background:var(--c4)"></i>4 = violet</span>
+    <span><i style="background:var(--c0)"></i>pas sûr / pas de propositions = gris</span>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <h2 style="margin:0 0 4px">Réglages</h2>
+  <label for="key">Clé API Anthropic</label>
+  <input id="key" type="password" placeholder="sk-ant-…" autocomplete="off">
+  <small>Elle reste dans ce navigateur (localStorage) et n'est envoyée qu'à api.anthropic.com. Crée-la sur <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (compte avec crédit).</small>
+  <label for="model">Modèle</label>
+  <select id="model">
+    <option value="claude-sonnet-5-5">Sonnet 5.5 (plus fiable, recommandé)</option>
+    <option value="claude-haiku-5-5">Haiku 5.5 (plus rapide, moins cher)</option>
+    <option value="claude-opus-5-5">Opus 5.5 (le plus fort, plus lent)</option>
+  </select>
+  <label for="theme">Domaine des questions</label>
+  <input id="theme" placeholder="ex. certification AMF (réglementation financière française)">
+  <small>Aide le modèle à interpréter les termes (AMF, MIF 2, PSI, abus de marché…).</small>
+  <label><input type="checkbox" id="speak" style="width:auto;margin-right:8px">Annoncer la réponse à voix haute</label>
+  <div class="row" style="margin-top:16px;justify-content:flex-end">
+    <button class="btn ghost" id="dlgCancel">Fermer</button>
+    <button class="btn" id="dlgSave">Enregistrer</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const S = Object.assign({ key: "", model: "claude-sonnet-5-5", theme: "certification AMF (réglementation financière française)", speak: false }, LS.get("ts.settings", {}));
+const save = () => LS.set("ts.settings", S);
+const COLORS = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)"];
+const NAMES = ["gris", "vert", "jaune", "bleu", "violet"];
+
+/* ---------- UI helpers ---------- */
+function setBig(s){ const b = $("big"); b.dataset.s = s; b.textContent = { idle: "🎤", rec: "⏹", think: "…" }[s];
+  $("hint").textContent = { idle: "Appuie, lis la question puis les propositions, et appuie à nouveau.",
+    rec: "J'écoute… appuie à nouveau quand tu as fini.", think: "Je cherche la réponse…" }[s]; }
+function showError(m){ const e = $("err"); e.textContent = m; e.style.display = m ? "block" : "none"; }
+function resetScreen(){ delete document.body.dataset.c; $("answer").style.display = "none"; showError(""); }
+
+/* ---------- Speech recognition: continuous until 2nd tap ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, active = false, finalTxt = "", interimTxt = "", t0 = 0, tick = null;
+const inFrame = (() => { try { return window.top !== window.self; } catch { return true; } })();
+
+async function micOK(){
+  if (!navigator.mediaDevices?.getUserMedia) return true;
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); return true; }
+  catch (e) {
+    if (e.name === "NotFoundError") showError("Aucun micro détecté. Branche un micro puis réessaie.");
+    else if (e.name === "NotReadableError") showError("Le micro est utilisé par une autre application (Teams, Zoom…). Ferme-la puis réessaie.");
+    else showError(inFrame ? "Cet aperçu bloque le micro. Ouvre index.html directement dans Chrome ou Edge (ou avec le lanceur fourni)."
+      : "Micro refusé. Clique sur l'icône à gauche de l'adresse → Microphone → Autoriser, puis recharge la page.");
+    return false;
+  }
+}
+function newRec(){
+  const r = new SR();
+  r.lang = "fr-FR"; r.continuous = true; r.interimResults = true;
+  r.onresult = e => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript.trim();
+      if (e.results[i].isFinal) finalTxt += (finalTxt ? " " : "") + t; else interim += " " + t;
+    }
+    interimTxt = interim.trim();
+    $("live").textContent = (finalTxt + " " + interimTxt).trim();
+  };
+  r.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      active = false; stopTimer(); setBig("idle");
+      showError(location.protocol === "file:" ? "Chrome refuse la reconnaissance vocale pour un fichier ouvert en double-clic (file://). Lance l'appli avec « Lancer Trouve Solution » (Windows ou Mac) : elle s'ouvre sur http://localhost:8766 où le micro marche."
+        : "Reconnaissance vocale refusée. Autorise le micro pour cette page puis recharge.");
+    } else if (e.error === "network") showError("La reconnaissance vocale de Chrome a besoin d'internet.");
+  };
+  // Chrome stops by itself after a silence or ~60 s: restart while the user has not pressed stop.
+  r.onend = () => { if (active) { if (interimTxt) { finalTxt += (finalTxt ? " " : "") + interimTxt; interimTxt = ""; } try { r.start(); } catch { rec = newRec(); try { rec.start(); } catch {} } } };
+  return r;
+}
+function startTimer(){ t0 = Date.now(); tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $("timer").textContent = "⏺ " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 250); }
+function stopTimer(){ clearInterval(tick); $("timer").textContent = ""; }
+
+async function toggle(){
+  if ($("big").dataset.s === "think") return;
+  if (active) { // 2nd tap: stop and solve
+    active = false; stopTimer();
+    try { rec.stop(); } catch {}
+    setTimeout(() => {
+      const text = (finalTxt + " " + interimTxt).trim();
+      if (!text) { setBig("idle"); showError("Je n'ai rien entendu. Rapproche-toi du micro et réessaie."); return; }
+      $("live").textContent = text; solve(text);
+    }, 500); // let the last words arrive
+    return;
+  }
+  if (!SR) { showError("Ce navigateur ne gère pas la reconnaissance vocale : utilise Google Chrome ou Microsoft Edge. Tu peux tester au clavier avec ⌨️."); return; }
+  if (!S.key) { openSettings(); return; }
+  resetScreen();
+  if (!(await micOK())) return;
+  finalTxt = ""; interimTxt = ""; $("live").textContent = "";
+  rec = newRec(); active = true;
+  try { rec.start(); } catch {}
+  setBig("rec"); startTimer();
+}
+
+/* ---------- Claude ---------- */
+const SCHEMA = { type: "object", additionalProperties: false,
+  required: ["question", "options", "answer_index", "confidence", "explanation"],
+  properties: {
+    question: { type: "string" },
+    options: { type: "array", items: { type: "string" } },
+    answer_index: { type: "integer" },
+    confidence: { type: "string", enum: ["haute", "moyenne", "faible"] },
+    explanation: { type: "string" } } };
+
+function systemPrompt(){ return `Tu aides quelqu'un à réviser un QCM${S.theme ? " de " + S.theme : ""}.
+Tu reçois la transcription automatique (reconnaissance vocale, en français, avec des fautes possibles) d'une personne qui lit une question puis les propositions de réponse.
+1. Retrouve la question et les propositions DANS L'ORDRE où elles ont été dites. Les propositions peuvent être annoncées par « A », « B », « réponse 1 », « premièrement », ou simplement énumérées (« 3, 6 ou 4 »). Corrige les erreurs évidentes de transcription (ex. « l'a.m.f. » = l'AMF, « mif deux » = MIF 2).
+2. Choisis la bonne proposition. answer_index = sa position (1 pour la première, 2 pour la deuxième…). S'il n'y a aucune proposition, mets options = [] et answer_index = 0, et donne la réponse dans explanation.
+3. confidence : « haute » si tu es sûr, « moyenne » si probable, « faible » si tu devines ou si la transcription est trop abîmée (dans ce cas dis ce qui manque).
+4. explanation : 1 à 3 phrases en français qui justifient la réponse (règle, texte ou raisonnement), pour que la personne apprenne. Si la question dépend d'une règle qui a pu changer, signale-le.
+Réponds uniquement avec le JSON demandé.`; }
+
+let structured = LS.get("ts.structured", true);
+async function askClaude(text){
+  const body = { model: S.model, max_tokens: 1200, system: systemPrompt(),
+    messages: [{ role: "user", content: "Transcription :\n" + text + (structured ? "" : "\n\nRéponds avec un objet JSON {question, options, answer_index, confidence, explanation}.") }] };
+  if (structured) body.output_config = { format: { type: "json_schema", schema: SCHEMA } };
+  let res;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: {
+      "content-type": "application/json", "x-api-key": S.key, "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(body) });
+  } catch { throw new Error("Connexion impossible à l'API Anthropic. Vérifie internet (ou un bloqueur de pub)."); }
+  const raw = await res.text();
+  let data = {}; try { data = JSON.parse(raw); } catch {}
+  if (!res.ok) {
+    const msg = data.error?.message || "";
+    if (res.status === 400 && structured && /output_config|format|schema/i.test(msg)) { structured = false; LS.set("ts.structured", false); return askClaude(text); }
+    if (res.status === 401) throw new Error("Clé API invalide : ouvre ⚙️ et colle une clé valide.");
+    if (res.status === 404) throw new Error("Modèle indisponible pour ta clé : choisis-en un autre dans ⚙️.");
+    if (res.status === 429) throw new Error("Trop de requêtes : attends quelques secondes.");
+    if (/credit/i.test(msg)) throw new Error("Crédit insuffisant sur ton compte Anthropic (console.anthropic.com → Billing).");
+    throw new Error("Erreur de l'API (" + res.status + "). " + msg);
+  }
+  if (data.stop_reason === "refusal") throw new Error("Le modèle n'a pas voulu répondre à cette question.");
+  const out = (data.content || []).filter(b => b.type === "text").map(b => b.text).join("");
+  try { return JSON.parse(out); } catch {}
+  const m = out.match(/\{[\s\S]*\}/); if (m) { try { return JSON.parse(m[0]); } catch {} }
+  throw new Error("Réponse illisible du modèle. Réessaie.");
+}
+
+async function solve(text){
+  if (!S.key) { openSettings(); setBig("idle"); return; }
+  setBig("think"); showError("");
+  try { show(await askClaude(text)); }
+  catch (e) { showError(e.message); }
+  finally { setBig("idle"); }
+}
+
+function show(r){
+  const opts = Array.isArray(r.options) ? r.options : [];
+  let i = Number(r.answer_index) || 0;
+  if (i < 0 || i > opts.length || i > 4) i = 0;
+  const color = (r.confidence === "faible") ? 0 : i;
+  document.body.dataset.c = String(color);
+  $("answer").style.display = "block";
+  $("aNum").textContent = i ? String(i) : "?";
+  $("aOpt").textContent = i ? opts[i - 1] : (opts.length ? "Pas sûr" : "Réponse libre");
+  $("aQ").textContent = r.question || "";
+  $("aConf").textContent = "Confiance : " + (r.confidence || "?") + (color === 0 && i ? " — écran gris, vérifie" : "");
+  $("opts").innerHTML = "";
+  opts.forEach((o, k) => {
+    const li = document.createElement("li"); if (k + 1 === i) li.className = "ok";
+    const b = document.createElement("b"); b.textContent = k + 1; b.style.background = COLORS[Math.min(k + 1, 4)];
+    li.append(b, document.createTextNode(o)); $("opts").append(li);
+  });
+  $("expl").textContent = r.explanation || "";
+  if (S.speak && "speechSynthesis" in window) {
+    const u = new SpeechSynthesisUtterance(i ? `Réponse ${i} : ${opts[i - 1]}` : (r.explanation || ""));
+    u.lang = "fr-FR"; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+}
+
+/* ---------- Settings & test ---------- */
+function openSettings(){ $("key").value = S.key; $("model").value = S.model; $("theme").value = S.theme; $("speak").checked = S.speak; $("dlg").showModal(); }
+$("dlgSave").onclick = () => { S.key = $("key").value.trim(); S.model = $("model").value; S.theme = $("theme").value.trim(); S.speak = $("speak").checked; save(); $("dlg").close(); };
+$("dlgCancel").onclick = () => $("dlg").close();
+$("btnSet").onclick = openSettings;
+$("btnTest").onclick = () => { $("testBox").hidden = !$("testBox").hidden; };
+$("btnAsk").onclick = () => { const t = $("txt").value.trim(); if (t) { resetScreen(); $("live").textContent = t; solve(t); } };
+$("btnColors").onclick = () => { let k = 0; const seq = () => { if (k > 4) { resetScreen(); return; }
+  show({ question: "Test des couleurs", options: ["Proposition 1", "Proposition 2", "Proposition 3", "Proposition 4"], answer_index: k || 1, confidence: k ? "haute" : "faible", explanation: "Écran " + NAMES[k] + "." }); k++; setTimeout(seq, 1200); }; seq(); };
+$("btnReset").onclick = resetScreen;
+$("big").onclick = toggle;
+document.addEventListener("keydown", e => { if (e.code === "Space" && !["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement.tagName) && !$("dlg").open) { e.preventDefault(); toggle(); } });
+if (!S.key) setTimeout(openSettings, 300);
+</script>
+</body>
+</html>
