@@ -1,0 +1,164 @@
+<title>Trouve Solution</title>
+<meta name="claude:search" content="Application de révision de QCM à la voix ou au clavier. On lit une question et ses propositions, Claude choisit la bonne réponse et tout l'écran prend la couleur de sa position : vert, jaune, bleu ou violet, avec une courte explication. Ressemble à un buzzer de quiz.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--grey:light-dark(#6b6b6b,#a5a5a5);--line:light-dark(#111,#f2f2f2);--red:#e4002b;--field:light-dark(#f3f3f3,#1b1b1b);
+  --c1:#1fae5b;--c2:#f2c230;--c3:#2f7df6;--c4:#9b59d0;--c0:#6b7280}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;transition:background .25s}
+body[data-c]{--ink:#fff;--grey:rgba(255,255,255,.85);--line:#fff;--field:rgba(0,0,0,.18)}
+body[data-c="1"]{background:var(--c1)}body[data-c="2"]{background:var(--c2);--ink:#111;--grey:#333;--line:#111;--field:rgba(255,255,255,.4)}
+body[data-c="3"]{background:var(--c3)}body[data-c="4"]{background:var(--c4)}body[data-c="0"]{background:var(--c0)}
+.wrap{max-width:760px;margin:0 auto;padding-block:20px 40px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{border-top:6px solid var(--line);padding-top:12px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font:800 clamp(32px,7vw,48px)/1.05 Archivo;font-stretch:112%;margin:0}
+header span{color:var(--grey);font-size:14px}
+#steps{color:var(--grey);margin:14px 0 18px}
+#txt{width:100%;min-height:150px;font:inherit;font-size:18px;background:var(--field);color:var(--ink);border:2px solid var(--line);border-radius:0;padding:14px;resize:vertical}
+#txt:focus{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+button{font:600 18px Archivo;min-height:56px;padding:0 22px;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+#go{flex:1;background:var(--red);border-color:var(--red);color:#fff;font-size:20px}
+#mic[data-on]{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.6;cursor:wait}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#msg{min-height:1.5em;margin:12px 0 0;color:var(--grey)}
+#msg.err{color:var(--red);font-weight:600}body[data-c] #msg.err{color:#fff}
+#ans{margin-top:26px;border-top:6px solid var(--line);padding-top:10px}
+#num{font:800 clamp(110px,30vw,190px)/.9 Archivo;font-stretch:112%}
+#opt{font:800 clamp(26px,5vw,36px)/1.1 Archivo;margin:6px 0}
+#q,#conf{color:var(--grey);margin:4px 0}
+ol{list-style:none;padding:0;margin:16px 0 0;border-top:1px solid var(--line)}
+li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+li b{flex:none;width:34px;height:34px;display:grid;place-items:center;color:#fff;font-weight:800;border:2px solid rgba(255,255,255,.6)}
+li.ok{font-weight:700}li.ok::after{content:"✓";margin-left:auto;font-weight:800}
+#ex{margin-top:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:28px;font-size:14px;color:var(--grey)}
+.legend i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px}
+@media (prefers-reduced-motion:reduce){body{transition:none}}
+</style>
+
+<div class="wrap">
+  <header><h1>Trouve Solution</h1><span>QCM · réponse en couleur</span></header>
+  <p id="steps">Touche la zone de texte, appuie sur le micro 🎙 du clavier de l'iPad, lis la question puis les propositions, appuie de nouveau sur le micro, puis sur « Trouver la réponse ».</p>
+  <label for="txt" hidden>Question et propositions</label>
+  <textarea id="txt" placeholder="Ex. : 2 plus 2 est égal à combien ? 3, 6 ou 4"></textarea>
+  <div class="row">
+    <button id="mic" hidden>🎤 Écouter</button>
+    <button id="go">Trouver la réponse</button>
+    <button id="new">Effacer</button>
+  </div>
+  <p id="msg" aria-live="polite"></p>
+
+  <section id="ans" hidden aria-live="polite">
+    <div id="num"></div>
+    <div id="opt"></div>
+    <p id="q"></p>
+    <p id="conf"></p>
+    <ol id="opts"></ol>
+    <p id="ex"></p>
+  </section>
+
+  <div class="legend">
+    <span><i style="background:var(--c1)"></i>1 vert</span><span><i style="background:var(--c2)"></i>2 jaune</span>
+    <span><i style="background:var(--c3)"></i>3 bleu</span><span><i style="background:var(--c4)"></i>4 violet</span>
+    <span><i style="background:var(--c0)"></i>gris : pas sûr ou pas de propositions</span>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const COL = ["var(--c0)","var(--c1)","var(--c2)","var(--c3)","var(--c4)"];
+let sample = null, dict = null, busy = false, listening = false;
+
+const msg = (t, err) => { $("msg").textContent = t || ""; $("msg").className = err ? "err" : ""; };
+const reset = () => { delete document.body.dataset.c; $("ans").hidden = true; msg(""); };
+
+const prompt = t => `Tu aides quelqu'un à réviser un QCM, souvent sur la certification AMF (réglementation financière française).
+Voici ce qu'il a lu (dicté à la voix, avec des fautes de transcription possibles) : une question puis les propositions.
+
+"""${t}"""
+
+1. Retrouve la question et les propositions DANS L'ORDRE où elles ont été dites (« A, B, C », « réponse 1 », ou simple énumération comme « 3, 6 ou 4 »). Corrige les erreurs évidentes de dictée (« l'a.m.f. » = l'AMF, « mif deux » = MIF 2).
+2. answer_index = position de la bonne proposition (1 = la première). Sans propositions : options = [] et answer_index = 0, la réponse va dans explanation.
+3. confidence : "haute", "moyenne" ou "faible" (faible si tu devines ou si le texte est trop abîmé).
+4. explanation : 1 à 3 phrases en français qui justifient la réponse, pour apprendre. Signale si la règle a pu changer récemment.
+Réponds uniquement avec un objet JSON : {"question": "...", "options": ["..."], "answer_index": 1, "confidence": "haute", "explanation": "..."}`;
+
+async function solve(){
+  const t = $("txt").value.trim();
+  if (!t) { msg("Dicte ou écris d'abord la question et les propositions.", true); $("txt").focus(); return; }
+  if (!sample) { msg("Cette page doit être ouverte depuis claude.ai, connecté à ton compte, pour trouver les réponses.", true); return; }
+  if (busy) return;
+  if (listening) { await dict.stop().catch(() => {}); }
+  busy = true; reset(); $("go").disabled = true; msg("Je cherche…");
+  try { show(await sample.json(prompt($("txt").value.trim()), { modelTier: "default" })); msg(""); }
+  catch (e) {
+    const m = { not_granted: "Autorise Trouve Solution à interroger Claude (fenêtre de permission), puis réessaie.",
+      rate_limited: "Limite d'utilisation atteinte pour le moment. Réessaie dans un instant.",
+      invalid_json: "Réponse illisible. Appuie de nouveau sur « Trouver la réponse »." }[e && e.code];
+    msg(m || "Impossible d'obtenir la réponse. Vérifie la connexion puis réessaie.", true);
+  }
+  finally { busy = false; $("go").disabled = false; }
+}
+
+function show(r){
+  const opts = Array.isArray(r && r.options) ? r.options.map(String) : [];
+  let i = Number(r && r.answer_index) || 0;
+  if (i < 0 || i > opts.length || i > 4) i = 0;
+  const c = r.confidence === "faible" ? 0 : i;
+  document.body.dataset.c = String(c);
+  $("ans").hidden = false;
+  $("num").textContent = i ? String(i) : "?";
+  $("opt").textContent = i ? opts[i - 1] : (opts.length ? "Pas sûr" : "Réponse libre");
+  $("q").textContent = r.question || "";
+  $("conf").textContent = "Confiance : " + (r.confidence || "?") + (c === 0 && i ? " · écran gris, à vérifier" : "");
+  $("opts").replaceChildren(...opts.map((o, k) => {
+    const li = document.createElement("li"); if (k + 1 === i) li.className = "ok";
+    const b = document.createElement("b"); b.textContent = k + 1; b.style.background = COL[Math.min(k + 1, 4)];
+    li.append(b, document.createTextNode(o)); return li;
+  }));
+  $("ex").textContent = r.explanation || "";
+  $("ans").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* Chrome / Edge on a computer: the platform's dictation, one tap to start, one to stop */
+function toggleMic(){
+  if (!dict || busy) return;
+  if (listening) { dict.stop().then(solve).catch(() => {}); return; }
+  reset(); $("txt").value = "";
+  dict.start({ language: "fr" }).catch(e => {
+    if (e.code === "not_granted") { $("mic").hidden = true; msg("Micro refusé : utilise le clavier ou la dictée de ton appareil.", true); }
+    else if (e.code === "unavailable") { $("mic").hidden = true; }
+    else if (e.code !== "stopped") msg("Le micro n'a pas pu démarrer. Réessaie.", true);
+  });
+}
+
+$("go").onclick = solve;
+$("mic").onclick = toggleMic;
+$("new").onclick = () => { reset(); $("txt").value = ""; $("txt").focus(); };
+
+if (window.claude && claude.use) {
+  claude.use("sample").then(s => { sample = s; if (!s) msg("Ouvre cette page depuis claude.ai, connecté à ton compte, pour obtenir les réponses.", true); });
+  claude.use("dictation").then(d => {
+    if (!d) return;
+    dict = d; $("mic").hidden = false;
+    $("steps").textContent = "Appuie sur « Écouter », lis la question puis les propositions, puis appuie sur « Arrêter » : la réponse s'affiche en couleur. Sur iPad, utilise plutôt le micro du clavier dans la zone de texte.";
+    d.onPartial(({ text }) => { if (text) msg("… " + text); });
+    d.onFinal(({ text }) => { const f = $("txt"); f.value = f.value ? f.value + text : text.trimStart(); });
+    d.onState(({ state }) => {
+      listening = state !== "idle";
+      $("mic").toggleAttribute("data-on", listening);
+      $("mic").textContent = listening ? "⏹ Arrêter" : "🎤 Écouter";
+      if (state === "listening") msg("J'écoute… appuie sur « Arrêter » quand tu as fini.");
+      if (state === "idle" && !busy && /^…|^J'écoute/.test($("msg").textContent)) msg("");
+    });
+  });
+} else msg("Ouvre cette page depuis claude.ai pour obtenir les réponses.", true);
+}
+</script>
