@@ -152,6 +152,7 @@ function resetScreen(){ delete document.body.dataset.c; $("answer").style.displa
 /* ---------- Speech recognition: continuous until 2nd tap ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, active = false, finalTxt = "", interimTxt = "", t0 = 0, tick = null;
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const inFrame = (() => { try { return window.top !== window.self; } catch { return true; } })();
 
 async function micOK(){
@@ -169,6 +170,10 @@ function newRec(){
   const r = new SR();
   r.lang = "fr-FR"; r.continuous = true; r.interimResults = true;
   r.onresult = e => {
+    if (IOS) { // Safari sends the whole session's results each time: rebuild instead of appending
+      let all = ""; for (let i = 0; i < e.results.length; i++) all += " " + e.results[i][0].transcript;
+      interimTxt = all.trim(); $("live").textContent = (finalTxt + " " + interimTxt).trim(); return;
+    }
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const t = e.results[i][0].transcript.trim();
@@ -180,7 +185,8 @@ function newRec(){
   r.onerror = e => {
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
       active = false; stopTimer(); setBig("idle");
-      showError(location.protocol === "file:" ? "Chrome refuse la reconnaissance vocale pour un fichier ouvert en double-clic (file://). Lance l'appli avec « Lancer Trouve Solution » (Windows ou Mac) : elle s'ouvre sur http://localhost:8766 où le micro marche."
+      showError(IOS ? "Reconnaissance vocale refusée sur l'iPad. Active Siri (Réglages → Siri → « Appuyer sur le bouton latéral pour Siri » ou « Dis Siri ») et la dictée (Réglages → Général → Clavier → Dictée), autorise le micro pour Safari, puis recharge la page."
+        : location.protocol === "file:" ? "Chrome refuse la reconnaissance vocale pour un fichier ouvert en double-clic (file://). Lance l'appli avec « Lancer Trouve Solution » (Windows ou Mac) : elle s'ouvre sur http://localhost:8766 où le micro marche."
         : "Reconnaissance vocale refusée. Autorise le micro pour cette page puis recharge.");
     } else if (e.error === "network") showError("La reconnaissance vocale de Chrome a besoin d'internet.");
   };
@@ -203,7 +209,7 @@ async function toggle(){
     }, 500); // let the last words arrive
     return;
   }
-  if (!SR) { showError("Ce navigateur ne gère pas la reconnaissance vocale : utilise Google Chrome ou Microsoft Edge. Tu peux tester au clavier avec ⌨️."); return; }
+  if (!SR) { showError(IOS ? "La reconnaissance vocale n'est pas disponible : ouvre la page dans Safari (iPadOS 14.5 ou plus récent) avec Siri activé." : "Ce navigateur ne gère pas la reconnaissance vocale : utilise Google Chrome ou Microsoft Edge. Tu peux tester au clavier avec ⌨️."); return; }
   if (!S.key) { openSettings(); return; }
   resetScreen();
   if (!(await micOK())) return;
